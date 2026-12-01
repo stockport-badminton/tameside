@@ -175,6 +175,12 @@
                      function setSelect(sel, val) {
                        if (val == null || !hasOption(sel, val)) return false;
                        var s = document.querySelector(sel);
+                       // Already chosen: no change event, as when a person re-picks the
+                       // same option. Firing one re-runs the cascade, and its late answer
+                       // rebuilds the selects below it: a division the captain had already
+                       // picked reset the teams OCR had just set, and the players with
+                       // them (Hyde A v Hyde B, 1 Dec 2026; test/e2e/ocr-after-division).
+                       if (s.value === String(val)) return true;
                        s.value = String(val);
                        // The cascades listen for a real change event.
                        s.dispatchEvent(new Event('change', { bubbles: true }));
