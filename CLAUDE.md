@@ -669,10 +669,10 @@ That's what kept a ~46-call-site change small. Consequences worth knowing:
   the login instead of falling back), and no other application in the tenant reads them.
   The tenant's Actions are now `Preapproval` and `league assignment` (post-login),
   `set site param` (pre-registration) and `email webmaster` (post-registration).
-  Still to do, as a two-site change: strip the stale `role`/`club`/`stats` keys from
-  `app_metadata` itself. Keep `betaAccess`, `league`, and Stockport's `messeradmin`/`team`.
-  `node tools/strip-auth0-claims.js` (dry run; `--commit` saves the old values to
-  `scripts/` first, then reads the tenant back). Dry run 1 Dec 2026: 101 of 120 accounts.
+  **The stale `role`/`club`/`stats` keys are gone from `app_metadata` too** (1 Dec 2026,
+  `tools/strip-auth0-claims.js --commit`, 101 of 120 accounts; old values in a gitignored
+  `scripts/auth0-app-metadata-before-strip-*.json`). What is left in the tenant is
+  `betaAccess` (113), `league` (48) and Stockport's `messeradmin`/`team` (1 each).
 
 Approving a new signup and assigning a role are one step: `GET /approve-user/:userId`
 renders `views/approve-signup.ejs` (superadmin only, pure display), and the POST does

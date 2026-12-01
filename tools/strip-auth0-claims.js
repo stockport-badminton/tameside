@@ -113,7 +113,15 @@ async function main() {
   console.log(JSON.stringify(result, null, 2));
 
   // Read back. Proof, not trust: the PATCH answering 200 is not the key being gone.
-  const after = await Auth.listUsers({ refresh: true });
+  // The writes spend the tenant's rate limit, and the first real run's read-back got a
+  // 429 ("Global limit has been reached"), so wait and try again.
+  let after;
+  for (let attempt = 0; ; attempt++) {
+    try { after = await Auth.listUsers({ refresh: true }); break; } catch (err) {
+      if (attempt >= 4 || !/429|Too Many/.test(err.message)) throw err;
+      await sleep(5000 * (attempt + 1));
+    }
+  }
   const left = plan(after);
   const betaAfter = after.filter(u => (u.app_metadata || {}).betaAccess === true).length;
   console.log(`Read back: ${left.length} accounts still carry a stale key; betaAccess=true on ${betaAfter} (was ${keptBeta}).`);
