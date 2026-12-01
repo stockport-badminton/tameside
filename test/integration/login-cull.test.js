@@ -111,6 +111,9 @@ describe('GET /tasks/login-cull', () => {
       assert.ok(link, 'the warning carries a keep link');
       assert.deepStrictEqual(recorded, [['auth0|idle', link[1]]]);
       assert.match(warning.HTMLPart, /Hello Ida/);
+      // The account id comes back on a bounce, which is how the webhook finds the warning.
+      assert.strictEqual(warning.EventPayload, 'auth0|idle');
+      assert.strictEqual(warning.CustomID, 'LoginInactive');
 
       const digest = sent.find(m => m.To[0].Email === mailer.RESULTS_MAILBOX);
       assert.match(digest.Subject, /1 warned, 1 due for deletion/);

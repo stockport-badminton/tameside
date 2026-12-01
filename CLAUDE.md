@@ -767,7 +767,9 @@ delete, from the shared tenant and from their player link. **Nothing is deleted
 automatically, by decision.** "Ours" is linked here, or unlinked and signed up here
 (`league = 'tameside'`); Stockport culls the rest and must skip anything in
 `player_auth_account`. The keep link is a GET showing a button and a POST doing it, because
-mail scanners prefetch.
+mail scanners prefetch. **A warning that bounces is listed at once** ("warning bounced"):
+the account id rides out as Mailjet's `EventPayload` and back on the `/webhooks/mailjet`
+bounce, since Mailjet accepting a send is not delivery (Virgin refused 1 of the first 25).
 
 The classification rules live in `utils/authMigration.js` — committed, unlike the
 scripts, because the cross-league rule is the part worth keeping.

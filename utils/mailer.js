@@ -89,9 +89,10 @@ function asAttachments(list) {
  * @param {string|object|Array} [bcc]   omit for no Bcc; pass `true` for the results mailbox
  * @param {string|object} [replyTo]
  * @param {string} [customId]           shows up in Mailjet's message log
+ * @param {string} [eventPayload]       comes back as `Payload` on Mailjet's event callbacks
  * @param {Array} [attachments]         [{ filename, contentType, content: Buffer }]
  */
-async function send({ template, data, subject, text, to, bcc, replyTo, customId, attachments }) {
+async function send({ template, data, subject, text, to, bcc, replyTo, customId, eventPayload, attachments }) {
   if (!template) throw new Error('send() needs a template');
   if (!subject) throw new Error(`send(${template}) needs a subject`);
   if (!text) throw new Error(`send(${template}) needs a plain-text alternative`);
@@ -111,6 +112,7 @@ async function send({ template, data, subject, text, to, bcc, replyTo, customId,
   const bccList = bcc === true ? asRecipients(RESULTS_MAILBOX) : asRecipients(bcc);
   if (bccList.length) message.Bcc = bccList;
   if (customId) message.CustomID = customId;
+  if (eventPayload) message.EventPayload = String(eventPayload);
 
   // Mailjet v3.1 takes attachments base64-encoded inline, so the whole message including
   // the file has to fit its 15MB request limit. The registration form is ~8KB; anything

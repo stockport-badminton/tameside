@@ -77,3 +77,27 @@ describe('login cull: the cycle', () => {
       [['pending', 'never approved'], ['no-address', 'no address to warn']]);
   });
 });
+
+describe('login cull: a warning that bounced', () => {
+  it('is listed now, with the server\'s words, instead of waiting out the month', () => {
+    const r = run([user('a')], { linked: ['a'], notices: { a: {
+      notified_at: daysAgo(2), bounced_at: daysAgo(2), bounce_reason: 'comment=550 5.7.1 Policy-DT510',
+    } } });
+    assert.deepStrictEqual([r.notify, r.waiting, r.due], [[], [], ['a']]);
+    assert.strictEqual(r.raw.due[0].reason, 'warning bounced: comment=550 5.7.1 Policy-DT510');
+  });
+
+  it('a bounce of an EARLIER warning does not count against a newer one', () => {
+    const r = run([user('a')], { linked: ['a'], notices: { a: {
+      notified_at: daysAgo(2), bounced_at: daysAgo(30), bounce_reason: 'old',
+    } } });
+    assert.deepStrictEqual(r.waiting, ['a']);
+  });
+
+  it('a login after the bounce still takes it off the list', () => {
+    const r = run([user('a', { last_login: daysAgo(1) })], { linked: ['a'], notices: { a: {
+      notified_at: daysAgo(2), bounced_at: daysAgo(2), bounce_reason: 'x',
+    } } });
+    assert.deepStrictEqual([...r.notify, ...r.waiting, ...r.due], []);
+  });
+});

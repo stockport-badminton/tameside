@@ -115,3 +115,61 @@ describe('recording events', () => {
     assert.strictEqual(controller._reasonFromForTesting({}), 'no reason given');
   });
 });
+
+describe('a login cull warning that did not arrive', () => {
+  const AuthCull = require('../models/authCull');
+  const quiet = () => { mock.method(console, 'error', () => {}); mock.method(console, 'log', () => {}); };
+
+  it('is recorded against the account it was sent for, with the server\'s words and time',
+    withToken(async () => {
+      quiet();
+      const calls = [];
+      mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
+      const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
+        event: 'bounce', email: 'worzel@example.com', CustomID: 'LoginInactive', Payload: 'auth0|abc',
+        time: 1764583264, hard_bounce: false, comment: '550 5.7.1 Policy-DT510',
+      });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0][0], 'auth0|abc');
+      assert.match(calls[0][1], /Policy-DT510/);
+      assert.strictEqual(calls[0][2].getTime(), 1764583264000);
+    }));
+
+  it('a block counts too; spam, opens and other emails\' bounces do not', withToken(async () => {
+    quiet();
+    const calls = [];
+    mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
+    await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send([
+      { event: 'blocked', email: 'a@b.com', CustomID: 'LoginInactive', Payload: 'auth0|blocked' },
+      { event: 'spam', email: 'a@b.com', CustomID: 'LoginInactive', Payload: 'auth0|spam' },
+      { event: 'open', email: 'a@b.com', CustomID: 'LoginInactive', Payload: 'auth0|open' },
+      { event: 'bounce', email: 'a@b.com', CustomID: 'ScorecardReceived', Payload: 'auth0|other' },
+    ]);
+    assert.deepStrictEqual(calls.map(c => c[0]), ['auth0|blocked']);
+  }));
+
+  it('without an account id (sent before the payload existed) records nothing, and says so',
+    withToken(async () => {
+      const errors = [];
+      mock.method(console, 'error', (l) => errors.push(String(l)));
+      mock.method(console, 'log', () => {});
+      const calls = [];
+      mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
+      const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
+        event: 'bounce', email: 'x@y.com', CustomID: 'LoginInactive',
+      });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(calls.length, 0);
+      assert.ok(errors.some(l => /\[login-cull\].*no account id/.test(l)), errors.join(' | '));
+    }));
+
+  it('answers 500 when recording fails, so Mailjet retries', withToken(async () => {
+    quiet();
+    mock.method(AuthCull, 'recordBounce', async () => { throw new Error('db down'); });
+    const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
+      event: 'bounce', email: 'x@y.com', CustomID: 'LoginInactive', Payload: 'auth0|abc',
+    });
+    assert.strictEqual(res.status, 500);
+  }));
+});

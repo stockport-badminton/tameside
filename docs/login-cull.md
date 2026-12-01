@@ -84,6 +84,17 @@ gcloud scheduler jobs create http login-cull \
   month (`deferred` in the response).
 - **A warning is recorded only after Mailjet accepts it.** Otherwise someone never told
   would be listed for deletion a month later.
+- **Accepted is not delivered.** On the first run (1 Dec 2026) Virgin Media refused one of
+  25 warnings (`550 5.7.1 Policy-DT510: Rejected content policy violation`). The warning
+  carries the account id as Mailjet's `EventPayload`; a `bounce` or `blocked` event for a
+  `LoginInactive` message comes back on `POST /webhooks/mailjet` with it as `Payload`, and
+  `AuthCull.recordBounce` marks the warning (`bounced_at`, `bounce_reason`,
+  `migrations/auth-account-notice-bounce.sql`). The login is then listed **at once** as
+  "warning bounced: <the server's words>", not a month later as "no answer". It is not
+  re-sent: a refusal tends to repeat, and re-sending monthly would mean it is never listed.
+  Delete, keep, or ask their club. The event needs the Mailjet webhook (bounce and blocked
+  ticked, `MAILJET_WEBHOOK_TOKEN` set); without it, a bounce is invisible again. If
+  recording fails the webhook answers 500 so Mailjet retries.
 - **The keep token is stored hashed**, one per email. A new email replaces it, and using
   it spends it.
 - **A quiet month sends the results mailbox nothing.**

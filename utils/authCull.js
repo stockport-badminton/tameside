@@ -38,7 +38,8 @@ function lastActive(user, notice) {
  * notify:  inactive, and not warned since they were last active. Send the warning.
  * waiting: warned, no sign of life since, inside the month's grace.
  * due:     warned a month ago with no answer; or one that cannot be warned (never approved,
- *          so it never could log in, or no address to write to). For a human to delete.
+ *          so it never could log in, no address to write to, or the warning bounced). For
+ *          a human to delete.
  */
 function classify(users, linked, notices, now = Date.now()) {
   const out = { notify: [], waiting: [], due: [] };
@@ -58,8 +59,17 @@ function classify(users, linked, notices, now = Date.now()) {
     const warned = time(notice && notice.notified_at);
     // A warning older than their last activity belongs to an earlier year's cycle.
     if (!warned || warned < active) { out.notify.push(entry); continue; }
-    const expires = warned + GRACE_DAYS * DAY;
     const notified = new Date(warned).toISOString().slice(0, 10);
+    // Mailjet accepted it but the receiving server refused it, so nobody has been told and
+    // waiting a month for an answer is pointless. Listed now, with the server's words, for
+    // a human to delete, keep, or chase another way (their club). Not re-sent: a refusal
+    // tends to repeat, and a repeat every month would mean it is never listed at all.
+    const bounced = time(notice.bounced_at);
+    if (bounced && bounced >= warned) {
+      out.due.push({ ...entry, notified, reason: 'warning bounced: ' + (notice.bounce_reason || 'no reason given') });
+      continue;
+    }
+    const expires = warned + GRACE_DAYS * DAY;
     if (now < expires) out.waiting.push({ ...entry, notified, expires: new Date(expires).toISOString().slice(0, 10) });
     else out.due.push({ ...entry, notified, reason: 'no answer to the warning' });
   }

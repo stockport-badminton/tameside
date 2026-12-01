@@ -74,6 +74,9 @@ async function warn(entry, now) {
         + 'Badminton League website.',
     },
     customId: 'LoginInactive',
+    // Comes back on a bounce or block (POST /webhooks/mailjet), which marks the warning
+    // undelivered. The address alone would not do: one address can have two accounts.
+    eventPayload: entry.user.user_id,
   });
   // After the send, never before: a login recorded as warned that never got the email
   // would be listed for deletion a month later with nobody having told them.

@@ -22,10 +22,18 @@
 // and set MAILJET_WEBHOOK_TOKEN to the same value. Without the token the route 404s
 // rather than 401s, so a scanner learns nothing about what lives here.
 //
-// It always answers 200 on a payload it accepted. Mailjet retries a non-2xx, and there is
-// nothing to gain from making it retry a message we have already written down.
+// It answers 200 on a payload it accepted. Mailjet retries a non-2xx, and there is
+// nothing to gain from making it retry a message we have already written down — except
+// when recording a bounced login-cull warning fails, which answers 500 so it is retried.
+//
+// A LOGIN CULL WARNING THAT DID NOT ARRIVE is recorded against its account (the account id
+// goes out as EventPayload and comes back as `Payload`), so the cull lists it as "warning
+// bounced" rather than, a month later, as "no answer". See docs/login-cull.md.
+
+const AuthCull = require('../models/authCull');
 
 const EVENTS_OF_CONCERN = new Set(['bounce', 'blocked', 'spam', 'unsub']);
+const UNDELIVERED = new Set(['bounce', 'blocked']);
 
 // Mailjet posts either one event object or an array of them, depending on whether
 // grouping is enabled on the callback.
@@ -52,7 +60,25 @@ function reasonFrom(event) {
   return parts.length ? parts.join(' ') : 'no reason given';
 }
 
-exports.receive = function (req, res) {
+// Mailjet's `time` is unix seconds; anything else means now.
+function eventTime(event) {
+  const t = Number(event.time);
+  return Number.isFinite(t) && t > 0 ? new Date(t * 1000) : new Date();
+}
+
+async function recordCullBounce(event, type, customId) {
+  if (customId !== 'LoginInactive' || !UNDELIVERED.has(type)) return;
+  const userId = String(event.Payload || event.payload || '').trim();
+  if (!userId) {
+    // Sent before the payload existed. Mark it by hand: AuthCull.recordBounce(userId, …).
+    console.error(`[login-cull] ${type} for ${event.email} carries no account id; not recorded`);
+    return;
+  }
+  const marked = await AuthCull.recordBounce(userId, reasonFrom(event), eventTime(event));
+  console.log(`[login-cull] warning ${type} for ${userId}: ${marked ? 'listed for review' : 'no warning on record'}`);
+}
+
+exports.receive = async function (req, res) {
   const expected = process.env.MAILJET_WEBHOOK_TOKEN;
   // No token configured means the endpoint is not in use; behave as if it does not exist.
   if (!expected) return res.status(404).end();
@@ -74,6 +100,15 @@ exports.receive = function (req, res) {
     // sent) in case grouping is ever turned on for those too.
     if (EVENTS_OF_CONCERN.has(type)) console.error(line);
     else console.log(line);
+  }
+
+  try {
+    for (const event of events) {
+      await recordCullBounce(event, String(event.event || 'unknown'), event.CustomID || event.custom_id || '');
+    }
+  } catch (err) {
+    console.error(`[login-cull] recording a bounce failed: ${err.message}`);
+    return res.status(500).json({ error: 'not recorded' });
   }
 
   res.json({ ok: true, received: events.length });
