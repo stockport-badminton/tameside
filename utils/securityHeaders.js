@@ -61,6 +61,12 @@
 //    serves ejs. 'unsafe-eval' was never the fix and must not be added: alongside
 //    'unsafe-inline' it would leave script-src constraining only where scripts load from.
 //
+// All four met 1 Dec 2026 and CSP_ENFORCE=true set (revision tameside-site-00389-wt6):
+// reports arriving since 24 Nov, a full league week with 8 real photo uploads and no
+// bucket report, the page walk above reporting nothing, e2e 65/65 enforcing. The only
+// recurring reports are a superadmin's browser extension (`?cb22=` admin links fetched
+// without the cookie, redirected to Auth0). See docs/backlog/README.md.
+//
 // What enforcing would and would not buy: it stops a script loading from a host not on
 // the list. It does NOT stop an injected inline script, because 'unsafe-inline' has to
 // stay while views/ carries ~86 inline on*= handlers. Removing those is a separate job

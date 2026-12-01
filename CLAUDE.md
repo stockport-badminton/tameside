@@ -486,11 +486,15 @@ images and so cannot blank a page. The resource allowlist goes out as
 `Content-Security-Policy-Report-Only`; violations are POSTed to `/csp-report`
 (`controllers/cspReportController.js`) and logged as `csp-report: <directive> <blocked>`
 (structured, in Cloud Logging). `CSP_ENFORCE=true` merges the allowlist into the enforced
-header; unset it to roll back.
+header; unset it to roll back. **Set in production since 1 Dec 2026.**
 
-- **Do not set `CSP_ENFORCE` before the four checks in `utils/securityHeaders.js`.**
-  The e2e one is met (65/65 enforcing, 24 Nov 2026); the page walk and a real photo
-  upload are not.
+- **Enforced since 1 Dec 2026** (`CSP_ENFORCE=true`, revision `00389-wt6`), after all four
+  checks in `utils/securityHeaders.js`. They are now the checklist for any change to the
+  allowlist, since a wrong entry blocks rather than reports. Rollback:
+  `--remove-env-vars=CSP_ENFORCE`.
+- **`connect-src` reports naming our own pages with `?cb22=…`** come from a browser
+  extension of a superadmin's, fetching admin links without the session cookie: each is
+  redirected via `/login` to Auth0, and CSP reports the pre-redirect URL. Not a fault.
 - **No templating in the browser.** The scorecard pages used to build their `<option>`
   lists with client-side EJS, which compiles with `new Function` and needs
   `'unsafe-eval'`: enforcing left every wizard dropdown empty (12 e2e failures).

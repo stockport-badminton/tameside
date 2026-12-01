@@ -28,11 +28,19 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
+**Landed 1 Dec 2026: CSP enforced** (row 2, Stockport's HARD-12). `CSP_ENFORCE=true` from
+revision `tameside-site-00389-wt6`, after a report-only week from 24 Nov: 17 reports, none
+from our own code (one Sentry `blob:` worker, allowed 24 Nov; two sourceless `wasm-eval`
+from an extension; the rest a superadmin's browser extension fetching admin links with a
+`cb22=` cache-buster and no cookie, redirected to Auth0). 8 real photo uploads named no
+bucket, and the page walk (fixture-gen, weekly video, PDF upload, club page, event page)
+reported nothing. Roll back with `--remove-env-vars=CSP_ENFORCE`. Removing inline script
+is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
+
 ## Open, in order
 
 | # | What | Brief | Different here |
 |---|---|---|---|
-| 2 | CSP resource allowlist | league-site `docs/hardening/done/HARD-12-security-headers.md` | **Report-only since 24 Nov 2026**, collected at `/csp-report` (`csp-report:` in Cloud Logging). Client-side EJS removed 24 Nov 2026 (`static/js/form-options.js`, their `9e6f2df`), so the e2e suite passes enforcing, 65/65. First night (24 Nov): reports arrive; one real photo upload reported nothing against the bucket; Sentry's blob worker reported and allowed (`8f1b128`); one sourceless `wasm-eval` on `/email-scorecard`, probably an extension (allow `'wasm-unsafe-eval'` only if it recurs from several visitors). Left: a full league-night week, the page walk listed in `utils/securityHeaders.js`, another upload or two, then set `CSP_ENFORCE=true`. Removing inline script is a separate job (their HARD-15, absorbed by REARCH-07). |
 | — | OCR for the v2 scorecard | [BL-05](BL-05-ocr-scorecard-v2.md) | Ours alone. Waits on the committee adopting the card (sent to captains 16 Nov 2026). The A/B write-in box is done (v2.1); a printed version mark is still worth asking for before printing — see the brief. |
 | — | PDF scorecards whose image is `/FlateDecode` | league-site `docs/hardening/HARD-29-flatedecode-scorecards.md` | Low: about one card a season there. Ours decline for other reasons first (MRC layers, two pages; see CLAUDE.md, Document scorecards), so measure our archive's share before building it. |
 | — | `/sign-s3` lets the client choose the key | [BL-02](BL-02-sign-s3-server-keys.md) | Parked 30 Oct 2026. |
