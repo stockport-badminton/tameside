@@ -671,6 +671,8 @@ That's what kept a ~46-call-site change small. Consequences worth knowing:
   `set site param` (pre-registration) and `email webmaster` (post-registration).
   Still to do, as a two-site change: strip the stale `role`/`club`/`stats` keys from
   `app_metadata` itself. Keep `betaAccess`, `league`, and Stockport's `messeradmin`/`team`.
+  `node tools/strip-auth0-claims.js` (dry run; `--commit` saves the old values to
+  `scripts/` first, then reads the tenant back). Dry run 1 Dec 2026: 101 of 120 accounts.
 
 Approving a new signup and assigning a role are one step: `GET /approve-user/:userId`
 renders `views/approve-signup.ejs` (superadmin only, pure display), and the POST does
