@@ -663,10 +663,12 @@ That's what kept a ~46-call-site change small. Consequences worth knowing:
 - **`app_metadata.betaAccess` looks dead and is not.** Nothing in either repo reads it;
   a separate Auth0 **Action gates real login on it**, and the tenant is shared. The
   PATCH in `models/auth.js` must stay.
-- **The "add metadata" post-login Action is detached (5 Nov 2026).** It copied
-  `app_metadata` `role`/`club`/`stats`/`messeradmin` into the ID token; both sites
-  overwrite all of those at login (league-site `app.js` fails the login instead of falling
-  back), and no other application in the tenant reads them. Delete it after a quiet week.
+- **The "add metadata" post-login Action is gone** (detached 5 Nov, deleted 1 Dec 2026). It
+  copied `app_metadata` `role`/`club`/`stats`/`messeradmin` into the ID token; both sites
+  set every claim they read from their own database at login (league-site `app.js` fails
+  the login instead of falling back), and no other application in the tenant reads them.
+  The tenant's Actions are now `Preapproval` and `league assignment` (post-login),
+  `set site param` (pre-registration) and `email webmaster` (post-registration).
   Still to do, as a two-site change: strip the stale `role`/`club`/`stats` keys from
   `app_metadata` itself. Keep `betaAccess`, `league`, and Stockport's `messeradmin`/`team`.
 
