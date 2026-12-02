@@ -13,7 +13,12 @@ This list used to exist only in the assistant's memory, which nobody else could 
 did not track. Keep it here, and keep it current: when something lands, move its brief to
 `done/` or delete the row.
 
-Last reviewed 26 Nov 2026, against league-site `c625675`. That pass took `7a336ba`
+Last reviewed 2 Dec 2026, against league-site `2ec10da`. Took `5164365` (homepage
+upcoming fixtures, and our Sunday fixtures post too, as an `outstanding` allowlist; nothing
+sets `void` here, so it changes no rows today). Not ours: `2ec10da`/`8634dd9` (withdrawals),
+`8dcb154` (Messer); `5469200` (regional trigger) we did on 27 Nov.
+
+Reviewed 26 Nov 2026, against league-site `c625675`. That pass took `7a336ba`
 (undeclared variables leaking as globals; ours had more, see CLAUDE.md), `7b4d36e` (the
 blocklist refresh on requests; the pg client-error half doesn't apply, postgres.js) and
 `1796ff6` (misread scorecard years). Left for later: `e14dd97` (REARCH-07 step 6, after

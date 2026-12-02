@@ -90,6 +90,8 @@ where date < NOW() and "scoreCardId" is null`);
 
 
 // Homepage. Retried on a dead connection — see withRetry in utils/db_connect.js.
+// Only 'outstanding' (an allowlist, Stockport's 5164365): a denylist of 'rearranged' and
+// 'rearranging' would advertise any status added later, as theirs did with voided fixtures.
 exports.getupComing = async function(done){
  try {
   const result = await withRetry(() => sql`SELECT distinct on (date, "fixture".id)
@@ -135,7 +137,7 @@ FROM
     join "division" on "homeTeam"."division" = "division".id
 WHERE
     "fixture"."homeScore" IS NULL
-        AND "fixture"."status" NOT IN ('rearranged' , 'rearranging')
+        AND "fixture"."status" = 'outstanding'
         AND "fixture".date BETWEEN (current_date -1) AND (current_date + 7)
 ORDER BY date`);
   done(null,result);
@@ -1067,9 +1069,9 @@ where
  * in Postgres means one answer, in one timezone, with no ICU version of
  * Node able to change its shape underneath the picture.
  *
- * Unplayed only (`homeScore IS NULL`) and never a fixture that is being
- * moved: announcing a match that has already been rearranged away is worse
- * than announcing nothing.
+ * Unplayed only (`homeScore IS NULL`) and only 'outstanding', never a fixture
+ * that is being moved: announcing a match that has already been rearranged away
+ * is worse than announcing nothing. An allowlist, so a later status stays off.
  */
 exports.getUpcomingWeek = async function () {
   return await sql`SELECT
@@ -1088,7 +1090,7 @@ exports.getUpcomingWeek = async function () {
       LEFT JOIN club "awayClub" ON "awayTeam".club = "awayClub".id
       LEFT JOIN division ON "homeTeam".division = division.id
     WHERE fixture."homeScore" IS NULL
-      AND fixture.status NOT IN ('rearranged', 'rearranging')
+      AND fixture.status = 'outstanding'
       AND fixture.date >= date_trunc('day', NOW() AT TIME ZONE 'Europe/London')
       AND fixture.date <  date_trunc('day', NOW() AT TIME ZONE 'Europe/London') + INTERVAL '7 days'
     ORDER BY fixture.date, "homeTeam".name`;
