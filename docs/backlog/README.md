@@ -21,8 +21,8 @@ sets `void` here, so it changes no rows today). Not ours: `2ec10da`/`8634dd9` (w
 Reviewed 26 Nov 2026, against league-site `c625675`. That pass took `7a336ba`
 (undeclared variables leaking as globals; ours had more, see CLAUDE.md), `7b4d36e` (the
 blocklist refresh on requests; the pg client-error half doesn't apply, postgres.js) and
-`1796ff6` (misread scorecard years). Left for later: `e14dd97` (REARCH-07 step 6, after
-row 2) and `73855ed` (watch progress on the walkthrough video). Not ours: `93d4674` (our
+`1796ff6` (misread scorecard years). Left for later: `e14dd97` (REARCH-07 step 6; now an
+off-season row, below) and `73855ed` (watch progress on the walkthrough video). Not ours: `93d4674` (our
 homepage has no gallery and makes no Cloudinary call, `test/homepage-no-gallery-fetch.test.js`)
 and HARD-50 (Bootstrap 4 to 5, which we already are).
 
@@ -67,6 +67,7 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 | Other league's games in the ratings | league-site `63504e2`, migration 033, `utils/externalLeagues.js` | Optional. Row 7 has landed; check it with `tools/strength-backtest.js`. Stockport already reads **our** DB read-only for this (`TAMESIDE_DATABASE_URL`). The reverse needs a read-only Stockport credential. Players are linked only on a unique exact name match with compatible gender, never by id. |
 | One outbox for every side effect | league-site `docs/hardening/2728-rearch/REARCH-05-outbox.md` | Smaller here: we have `social_result_post` and `sendResultZap`'s swallow-and-log, no `afterCommit`, Threads queue or invoice run. Worth it mainly if a second queue appears. |
 | `req.user` as our own object; logging defaults | league-site `docs/hardening/2728-rearch/REARCH-09-small-defaults.md` | Part A fits us directly: we write DB roles into Auth0's claim namespace at login too (`authz.applyRoleClaims`), and four views spell those keys out. Part C (tokenless drafts) doesn't apply: we have no draft tokens. |
+| Inline script out of the views, then observe `script-src` without `'unsafe-inline'` | league-site `docs/hardening/2728-rearch/REARCH-07-frontend-build.md` steps 1–2, 5 (slices A, B, C) and 6; commits `b6cac62`, `8475103`, `6f10466`, `b39f344`, `dc70393`, `2a96fa3`, then `e14dd97` | Raised 2 Dec 2026, when CSP enforcement made `e14dd97` look next: it is the last of seven, not the first. Counted that day: 86 handlers and 40 inline blocks in 33 templates. 74 of the handlers and 5 of the blocks are in `email-scorecard`, `index-scorecard` and `populated-scorecard` (our three exempt templates; Stockport's list differs). The rest is **12 handlers and 35 blocks in 30 templates, four of the blocks in `header.ejs`**, so porting `e14dd97` first would report on every page view. Slice C (the header's Sentry/PostHog gate, `window.tblServedByUs`) is the delicate one; keep `test/browser-sentry-gate.test.js` and `test/browser-posthog.test.js` passing. |
 | Per-season Elo rank | league-site commit `18d1067` | Accuracy, not speed. Deferred 2 Oct 2026. The backfill rates the past with each player's *current* team's division (see CLAUDE.md, Elo). |
 
 ## Skipped, and why
