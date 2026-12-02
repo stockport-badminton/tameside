@@ -47,7 +47,6 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 | # | What | Brief | Different here |
 |---|---|---|---|
 | — | OCR for the v2 scorecard | [BL-05](BL-05-ocr-scorecard-v2.md) | Ours alone. Waits on the committee adopting the card (sent to captains 16 Nov 2026). The A/B write-in box is done (v2.1); a printed version mark is still worth asking for before printing — see the brief. |
-| — | PDF scorecards whose image is `/FlateDecode` | league-site `docs/hardening/HARD-29-flatedecode-scorecards.md` | Low: about one card a season there. Ours decline for other reasons first (MRC layers, two pages; see CLAUDE.md, Document scorecards), so measure our archive's share before building it. |
 | — | `/sign-s3` lets the client choose the key | [BL-02](BL-02-sign-s3-server-keys.md) | Parked 30 Oct 2026. |
 | — | Build social cards from layers | [BL-03](BL-03-social-card-layers.md) | Parked 2 Oct 2026. |
 
@@ -82,4 +81,10 @@ These are recorded so nobody proposes them again.
 - **Officer contacts on `/club/:id` limited to own club.** Decided 23 Nov 2026 to keep
   them open to every linked player: a captain arranging or rearranging a match needs the
   other side's captain and match secretary. Stockport logins can't reach it (`member`).
+- **HARD-29, PDF scorecards whose image is `/FlateDecode`.** Measured 2 Dec 2026 over all
+  57 `tameside-` PDFs in the bucket: **one** is that shape (Aerospace A v Shell A, 2023),
+  the same "about one a season" as Stockport. 32 extract; 21 are MRC layered scans
+  (CLAUDE.md, Document scorecards), up from 11 in October, and every one since October is
+  a Hyde B home match: one captain's scanner in "compact PDF" mode. Asking them to scan
+  to plain PDF or JPEG fixes more than this would. Two `/ObjStm`, one CCITT-only.
 - **Tournament posters.** Their content, down to the venue address (see CLAUDE.md).
