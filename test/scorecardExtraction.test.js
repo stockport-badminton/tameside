@@ -24,6 +24,35 @@ describe('splitScores (merged Vision tokens -> two game scores)', () => {
     assert.deepStrictEqual(splitScores('2182'), [21, 8]));
   it('too short to be a game: "2" -> null pair', () => assert.deepStrictEqual(splitScores('2'), [null, null]));
   it('empty/garbage -> null pair', () => assert.deepStrictEqual(splitScores(''), [null, null]));
+  it('a lone "21" (partner unread) -> null pair, never 2-1', () =>
+    assert.deepStrictEqual(splitScores('21'), [null, null]));
+});
+
+describe('extractScorecard — a 0 read as a letter', () => {
+  // Vision reads a handwritten 0 as Latin O or Cyrillic О (U+041E); row 2369 (Dec 2026) lost
+  // four 0-21 games to it, each read as 2-1. Fixture 108's Open A game 1 ("1621") rewritten.
+  for (const [name, zero] of [['Cyrillic О', 'О'], ['Latin O', 'O']]) {
+    it(`reads ${name} in a score line as 0`, () => {
+      const v = fixture('108');
+      const tok = v.textAnnotations.find((w) => w.description === '1621');
+      tok.description = `${zero}21`;
+      const d = extractScorecard(v);
+      assert.strictEqual(d.games.Game1homeScore, 0);
+      assert.strictEqual(d.games.Game1awayScore, 21);
+    });
+  }
+  it('reads a lone letter-zero token beside its 21', () => {
+    const v = fixture('108');
+    const tok = v.textAnnotations.find((w) => w.description === '1621');
+    const [a, b, c, e] = tok.boundingPoly.vertices;
+    const mid = Math.round((a.x + b.x) / 2);
+    tok.description = '21';
+    tok.boundingPoly = { vertices: [{ x: mid + 4, y: a.y }, { x: b.x, y: b.y }, { x: c.x, y: c.y }, { x: mid + 4, y: e.y }] };
+    v.textAnnotations.push({ description: 'О', boundingPoly: { vertices: [{ x: a.x, y: a.y }, { x: mid - 4, y: b.y }, { x: mid - 4, y: c.y }, { x: e.x, y: e.y }] } });
+    const d = extractScorecard(v);
+    assert.strictEqual(d.games.Game1homeScore, 0);
+    assert.strictEqual(d.games.Game1awayScore, 21);
+  });
 });
 
 describe('extractScorecard — fixture 108 (upright card)', () => {

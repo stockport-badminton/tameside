@@ -2081,6 +2081,13 @@ and after any change to extraction or matching; every number below came from it.
   made worse (each was a misread month). The fallback also stopped using `toISOString()`
   on `fixture.date`, which put every BST fixture a day early. `[ocr] read ok` logs
   `dateRaw`, the date box as Vision read it, since the form may now show something else.
+- **A handwritten 0 is often read as a LETTER** — Latin `O`, or Cyrillic `О` (U+041E) —
+  which `\d` never matches, so the line became `"21"` and split as 2-1 (row 2369, Dec 2026:
+  four 0-21 games). `scoreDigits` reads short digit/O-shape tokens as digits, and a
+  two-digit line with no valid split is now blank, never 2-1 (239 such games on the corpus,
+  none right). Zero games are still the weak spot: 36 of 154 right, mostly a 0 Vision did
+  not see at all. Tried and declined: placing a lone 21 on its side by position (43 of 165
+  wrong), and preferring a games-won pair in fused lines (`21020`; +9 games, -16).
 - scorecardstore dates dump as London midnight; never `toISOString()` them in analysis
   (it cost the first pass 89 false "wrong dates").
 Finding which project owns a key needs no credentials: call an API it hasn't enabled, and

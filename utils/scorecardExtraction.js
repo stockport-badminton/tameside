@@ -137,6 +137,11 @@ function splitScores(str) {
     const valid = splitsOf(s.slice(0, prefixLen)).filter(([a, b]) => isValidGameScore(a, b));
     if (valid.length) return valid[0];
   }
+  // Two digits with no valid split is one score whose partner was not read — almost always
+  // a lone "21", which split as 2-1. Over the 273-card corpus (Dec 2026) 239 games came from
+  // such a line and none was right. Blank, so the captain types both. Placing the 21 on its side by position was
+  // tried: right side 122 times, wrong side or not this game's score 43.
+  if (s.length === 2) return [null, null];
   // No rule-valid interpretation: fall back to the least-bad direct split.
   return pick(splitsOf(s.slice(0, 4))) || [null, null];
 }
@@ -146,6 +151,17 @@ function splitScores(str) {
  * ------------------------------------------------------------------ */
 
 const findToken = (toks, re) => toks.find((w) => re.test(w.t));
+
+// A score token's digits, or null if it isn't one. Vision often reads a handwritten 0 as a
+// LETTER — Latin O, or as often Cyrillic О (U+041E), which no \d matches — and a token with
+// no digit used to be dropped, leaving the line as just "21", which split as 2-1. Row 2369
+// (2 Dec 2026) lost four 0-21 games that way. Only short tokens made wholly of digits and
+// O-shapes are read like this, so a name poking into the column is not.
+const ZERO_LIKE = /[OoОоΟοØø]/g;
+function scoreDigits(t) {
+  if (/^[0-9OoОоΟοØø]{1,5}$/.test(t)) return t.replace(ZERO_LIKE, '0');
+  return /\d/.test(t) ? t.replace(/\D/g, '') : null;
+}
 const NOISE = /^[|.,:;'"“”‘’!_\-–—=~*()\[\]{}\/\\]+$/;
 
 // Division is a handwritten "1" or "2" next to the printed "Div:". Vision
@@ -215,7 +231,7 @@ function alignScoreLines(toks, rowAnchors, resultAnchor, ptsLo, ptsHi) {
 
   const tol = LINE.clusterTol * pitch;
   const digitToks = toks
-    .filter((w) => /\d/.test(w.t) && w.x1 > ptsLo && w.x0 < ptsHi && w.cy > areaTop && w.cy < areaBot)
+    .filter((w) => scoreDigits(w.t) != null && w.x1 > ptsLo && w.x0 < ptsHi && w.cy > areaTop && w.cy < areaBot)
     .sort((a, b) => a.cy - b.cy);
   const clusters = [];
   for (const t of digitToks) {
@@ -224,7 +240,7 @@ function alignScoreLines(toks, rowAnchors, resultAnchor, ptsLo, ptsHi) {
   }
   // Fewer than two digits is a games-won digit leaking left, not a score.
   const lines = clusters
-    .map((c) => ({ cy: c.cy, digits: c.toks.sort((a, b) => a.cx - b.cx).map((t) => t.t).join('').replace(/\D/g, '') }))
+    .map((c) => ({ cy: c.cy, digits: c.toks.sort((a, b) => a.cx - b.cx).map((t) => scoreDigits(t.t)).join('') }))
     .filter((l) => l.digits.length >= 2)
     .sort((a, b) => a.cy - b.cy);
 
@@ -413,14 +429,14 @@ function extractScorecard(resp) {
     if (lineDigits) {
       digits = [lineDigits[2 * i], lineDigits[2 * i + 1]];
     } else {
-      const pointToks = toks.filter((w) => /\d/.test(w.t) && w.x1 > ptsLo && w.x0 < ptsHi && inBand(w)).sort((a, b) => a.cy - b.cy);
+      const pointToks = toks.filter((w) => scoreDigits(w.t) != null && w.x1 > ptsLo && w.x0 < ptsHi && inBand(w)).sort((a, b) => a.cy - b.cy);
       const yRows = [];
       for (const t of pointToks) {
         const g = yRows.find((r) => Math.abs(r.cy - t.cy) < 24);
         if (g) { g.toks.push(t); g.cy = (g.cy + t.cy) / 2; } else yRows.push({ cy: t.cy, toks: [t] });
       }
       digits = yRows
-        .map((r) => r.toks.sort(byX).map((t) => t.t).join('').replace(/\D/g, ''))
+        .map((r) => r.toks.sort(byX).map((t) => scoreDigits(t.t)).join(''))
         .filter((d) => d.length >= 2)
         .slice(0, 2);
       while (digits.length < 2) digits.push(null);
