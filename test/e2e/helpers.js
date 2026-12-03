@@ -3,7 +3,14 @@
 // 55 (Hyde A) vs 56 (Hyde B) are real dev-DB rows also used by the
 // integration test suite (test/integration/email-scorecard.test.js) — reads
 // only, no writes happen in these specs.
-async function openWizardToStep4(page, { simulateOcrUploadUrl } = {}) {
+// slots: { homeLady2: 'No Player Home Team', ... } picks an option by its label after the
+// defaults, e.g. to send a side out short.
+async function openWizardToStep4(page, { simulateOcrUploadUrl, slots = {} } = {}) {
+  const pickSlots = async (side) => {
+    for (const [id, label] of Object.entries(slots)) {
+      if (id.startsWith(side)) await modal.locator(`#${id}`).selectOption({ label });
+    }
+  };
   await page.goto('/email-scorecard');
   await page.getByRole('link', { name: 'Enter Result' }).click();
   const modal = page.locator('#signupModal');
@@ -35,6 +42,7 @@ async function openWizardToStep4(page, { simulateOcrUploadUrl } = {}) {
   await modal.locator('#homeMan4').selectOption({ index: 4 });
   await modal.locator('#homeLady1').selectOption({ index: 1 });
   await modal.locator('#homeLady2').selectOption({ index: 2 });
+  await pickSlots('home');
 
   await clickContinue(modal, '2');
 
@@ -44,6 +52,7 @@ async function openWizardToStep4(page, { simulateOcrUploadUrl } = {}) {
   await modal.locator('#awayMan4').selectOption({ index: 4 });
   await modal.locator('#awayLady1').selectOption({ index: 1 });
   await modal.locator('#awayLady2').selectOption({ index: 2 });
+  await pickSlots('away');
 
   await clickContinue(modal, '3');
 

@@ -767,6 +767,7 @@
     <%- include('footer.ejs') %>
     <script src="<%= assetUrl('/static/js/form-options.js') %>"></script>
     <script src="<%= assetUrl('/static/js/scorecard-upload.js') %>"></script>
+    <script src="<%= assetUrl('/static/js/conceded-events.js') %>"></script>
     <script>window.scorecardUpload.guardSubmit(document.getElementById('signupForm'));</script>
 
     <script type="text/javascript">
@@ -1165,6 +1166,8 @@
         if (step > 4 && step < 14) summarise(step - 1);
         if (step === 14) { totals(); if (window.noPhotoGuard) window.noPhotoGuard.refresh(); }
         toShow.forEach(show);
+        // No Player on one side: fill that event's games 21-0 (static/js/conceded-events.js).
+        if (step >= 4 && step <= 12 && window.ConcededEvents) window.ConcededEvents.applyStep(step);
         var focus = firstFocusable(toShow);
         if (focus) focus.focus();
       }
@@ -1195,6 +1198,7 @@
         show(byId('scoresheet-spreadsheet'));
       });
 
+      if (window.ConcededEvents) window.ConcededEvents.init();
       reset();
       setEmail();
       qsa('.step-1', modal).forEach(show);

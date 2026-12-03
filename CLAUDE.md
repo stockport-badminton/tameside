@@ -2243,6 +2243,18 @@ Rules that follow, all pinned by `test/scorecard-no-player.test.js`:
   (formerly `static/playerFormOptions.ejs`), whose placeholder is already `disabled`. Only the **error re-render** used the server
   partial, which is why this went unnoticed for so long: it needs a first failure to reach.
 
+**No Player on one side of an event fills it 21-0 to the other side** (Dec 2026,
+`static/js/conceded-events.js`, on each event step and on every player change there).
+Measured: 40 of 40 such games since Sep 2024 were exactly that. It is also where OCR is
+weakest, since Vision loses handwritten zeros. Only an empty or invalid game is filled;
+a valid score is kept and the note asks the captain to check the card; a box the
+captain typed in (or the server re-rendered after a failed submit) is never touched;
+putting the player back undoes the fill. **No Player on BOTH sides does nothing**: 44
+stored games are recorded that way (captains blanking a whole conceded event), and they
+say nothing about who conceded. Fills are counted in PostHog as
+`scorecard_conceded_filled`. `test/conceded-events.test.js`,
+`test/e2e/conceded-events.spec.js`.
+
 **The match date must be in the season and not after tomorrow** (`matchDateIsPlausible`,
 Stockport's `1796ff6`): `season.matchDateWindow()`, which `season.init()` builds from the
 season table and stretches back into last season during the June/July overlap. Null under
