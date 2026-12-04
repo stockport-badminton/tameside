@@ -34,6 +34,23 @@ test('an invalid game score blocks Continue and shows an inline error', async ({
   await expect(modal.locator('.modal-body.step-4')).toBeHidden();
 });
 
+test('a game with one box empty blocks Continue: an empty box is not a 0', async ({ page }) => {
+  const modal = await openWizardToStep4(page);
+  // A lone 21: Number('') is 0, so this used to pass as 21-0 and the submit then bounced.
+  await modal.locator('#Game1homeScore').fill('21');
+  await modal.locator('#Game2homeScore').fill('21');
+  await modal.locator('#Game2awayScore').fill('15');
+  await modal.locator('.modal-footer button.step-4:has-text("Continue")').click();
+
+  await expect(modal.locator('.modal-body.step-5')).toBeHidden();
+  await expect(modal.locator('#Game1awayScore')).toHaveClass(/is-invalid/);
+  await expect(modal.locator('.sc-field.step-4.col-6 >> text=Enter both scores')).toBeVisible();
+
+  await modal.locator('#Game1awayScore').fill('0');
+  await modal.locator('.modal-footer button.step-4:has-text("Continue")').click();
+  await expect(modal.locator('.modal-body.step-5')).toBeVisible();
+});
+
 test('Back never gets blocked by score validation', async ({ page }) => {
   const modal = await openWizardToStep4(page);
   // Leave step 4's scores blank/invalid on purpose.

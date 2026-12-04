@@ -16,8 +16,14 @@ function hasValidMargin(home, away) {
   return Math.abs(home - away) >= 2 || home === 30 || away === 30;
 }
 
+// An empty box is not a 0: Number('') is 0, so without this a game with only "21" in one
+// box read as 21-0 and passed (the wizard's copy let a captain through, and the server's
+// isInt then bounced the submit).
+const isBlank = (v) => v == null || String(v).trim() === '';
+
 // Full single-game validity: both scores in 0..30, a winner, and a legal margin.
 function isValidGameScore(home, away) {
+  if (isBlank(home) || isBlank(away)) return false;
   home = Number(home);
   away = Number(away);
   const inRange = (n) => Number.isInteger(n) && n >= 0 && n <= 30;

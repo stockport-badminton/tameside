@@ -30,11 +30,16 @@ describe('isValidGameScore (full single-game rule)', () => {
     [31, 20], // out of range (>30)
     [21, -1], // out of range (<0)
     [21, 20.5], // non-integer
+    ['', 21], // an empty box is not a 0 (Number('') is 0)
+    [21, ''],
+    ['21', ' '],
+    [null, 21],
+    [21, undefined],
   ];
   for (const [h, a] of valid) {
     it(`${h}-${a} is valid`, () => assert.strictEqual(isValidGameScore(h, a), true));
   }
   for (const [h, a] of invalid) {
-    it(`${h}-${a} is invalid`, () => assert.strictEqual(isValidGameScore(h, a), false));
+    it(`${JSON.stringify(h)}-${JSON.stringify(a)} is invalid`, () => assert.strictEqual(isValidGameScore(h, a), false));
   }
 });

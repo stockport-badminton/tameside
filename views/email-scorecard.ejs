@@ -1204,10 +1204,14 @@
       qsa('.step-1', modal).forEach(show);
     })();
 
+    function isBlankScore(v) { return v == null || String(v).trim() === ''; }
+
     // Mirrors utils/scorecardValidation.js's isValidGameScore — keep in sync:
     // both scores 0-30, a winner reaching 21 (or 30), and a 2-point margin
     // (except at the 30 cap).
     function isValidGameScoreClient(home, away) {
+      // An empty box is not a 0 (Number('') is 0): a lone 21 used to pass here.
+      if (isBlankScore(home) || isBlankScore(away)) return false;
       home = Number(home);
       away = Number(away);
       function inRange(n) { return Number.isInteger(n) && n >= 0 && n <= 30; }
@@ -1232,7 +1236,10 @@
           allValid = false;
           home.classList.add('is-invalid');
           away.classList.add('is-invalid');
-          group.insertAdjacentHTML('beforeend', '<div class="score-error text-danger small mt-1">Enter a valid game score — the winner must reach 21 (or 30) with at least a 2-point lead.</div>');
+          var msg = (isBlankScore(home.value) || isBlankScore(away.value))
+            ? 'Enter both scores — a conceded game is 21-0.'
+            : 'Enter a valid game score — the winner must reach 21 (or 30) with at least a 2-point lead.';
+          group.insertAdjacentHTML('beforeend', '<div class="score-error text-danger small mt-1">' + msg + '</div>');
         }
       });
       return allValid;

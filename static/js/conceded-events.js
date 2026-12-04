@@ -31,8 +31,7 @@
     return home ? 'home' : 'away';
   }
 
-  // Mirrors utils/scorecardValidation.js's isValidGameScore, except that an empty box is
-  // not a 0. (The wizard's own check reads '' as 0, so a lone 21 passes it.)
+  // Mirrors utils/scorecardValidation.js's isValidGameScore: an empty box is not a 0.
   function isValidGame(home, away) {
     if (home === '' || away === '' || home == null || away == null) return false;
     var h = Number(home);
