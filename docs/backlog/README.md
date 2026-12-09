@@ -13,7 +13,18 @@ This list used to exist only in the assistant's memory, which nobody else could 
 did not track. Keep it here, and keep it current: when something lands, move its brief to
 `done/` or delete the row.
 
-Last reviewed 2 Dec 2026, against league-site `2ec10da`. Took `5164365` (homepage
+Last reviewed 9 Dec 2026, against league-site `d1984a3`. Nothing to take now. Already ours:
+`71d3535` (an event id that isn't a number 404s; our route has been `/event/:id(\\d+)` all
+along). Not ours: `d1984a3` (void fixtures in the orphan-drafts check; we have no such check
+and nothing sets `void`), `5a240d2` (REARCH-07 step 6, already the off-season row below), and
+**HARD-51** (`b36e54b`, one player on two ids). We do have 101 names on two ids, but every
+pair splits at the 2023/24 archive, which is a registration snapshot with **no games**:
+games start in Sep 2024 and none of the 6,246 use an old id, so ratings and history lose
+nothing. Folded into the off-season ratings row: `20f5735` and `417fe4b` (the "rarely
+playing" list). Undecided: Stockport's gap finder (`2091926`, then `563a726`), never ported
+here; `/admin/rearrangements` already flags clashes.
+
+Reviewed 2 Dec 2026, against league-site `2ec10da`. Took `5164365` (homepage
 upcoming fixtures, and our Sunday fixtures post too, as an `outstanding` allowlist; nothing
 sets `void` here, so it changes no rows today). Not ours: `2ec10da`/`8634dd9` (withdrawals),
 `8dcb154` (Messer); `5469200` (regional trigger) we did on 27 Nov.
@@ -63,7 +74,7 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 | Season history | league-site `docs/hardening/2728-rearch/REARCH-02-season-history.md` | Must land before `clone_season()` runs in June 2027. |
 | Drop `player_id_key` / `team_id_key` | — | Ours alone. Each duplicates its `_pkey`, but six FKs are bound to them (four to player's, the two `tameside_draft_fixture` team FKs to team's; see `migrations/drop-redundant-indexes.sql`). One migration: recreate those six against the pkeys (`NOT VALID`, then `VALIDATE`), then drop both keys, **never with CASCADE**. Small gain (a few kB, a duplicate btree write); off-season because `player` is read by every page. Raised 2 Nov 2026. |
 | Weekly rating snapshots and the "about these ratings" text | league-site `88de0ee`, `3dbfd9e`, `f9e1ac0`, `d02a3c0`, migration 038 | Row 7 has landed. Theirs reads the REARCH-02 history tables (`player_at`, `team_season`). Ours would use `team<season>` until season history lands. |
-| Other league's games in the ratings | league-site `63504e2`, migration 033, `utils/externalLeagues.js` | Optional. Row 7 has landed; check it with `tools/strength-backtest.js`. Stockport already reads **our** DB read-only for this (`TAMESIDE_DATABASE_URL`). The reverse needs a read-only Stockport credential. Players are linked only on a unique exact name match with compatible gender, never by id. |
+| Other league's games in the ratings | league-site `63504e2`, migration 033, `utils/externalLeagues.js` | Optional. Row 7 has landed; check it with `tools/strength-backtest.js`. Stockport already reads **our** DB read-only for this (`TAMESIDE_DATABASE_URL`). The reverse needs a read-only Stockport credential. Players are linked only on a unique exact name match with compatible gender, never by id. Since `20f5735` a name on several ids links to the one registered in that game's season. That commit and `417fe4b` also add a "rarely playing" list (registered, 3 or fewer of our matches in four seasons, played elsewhere or not) to the team-strength page and the roster. It rides on the payload's `quiet` block, which ours doesn't have. Our games only go back to Sep 2024. |
 | One outbox for every side effect | league-site `docs/hardening/2728-rearch/REARCH-05-outbox.md` | Smaller here: we have `social_result_post` and `sendResultZap`'s swallow-and-log, no `afterCommit`, Threads queue or invoice run. Worth it mainly if a second queue appears. |
 | `req.user` as our own object; logging defaults | league-site `docs/hardening/2728-rearch/REARCH-09-small-defaults.md` | Part A fits us directly: we write DB roles into Auth0's claim namespace at login too (`authz.applyRoleClaims`), and four views spell those keys out. Part C (tokenless drafts) doesn't apply: we have no draft tokens. |
 | Inline script out of the views, then observe `script-src` without `'unsafe-inline'` | league-site `docs/hardening/2728-rearch/REARCH-07-frontend-build.md` steps 1–2, 5 (slices A, B, C) and 6; commits `b6cac62`, `8475103`, `6f10466`, `b39f344`, `dc70393`, `2a96fa3`, then `e14dd97` | Raised 2 Dec 2026, when CSP enforcement made `e14dd97` look next: it is the last of seven, not the first. Counted that day: 86 handlers and 40 inline blocks in 33 templates. 74 of the handlers and 5 of the blocks are in `email-scorecard`, `index-scorecard` and `populated-scorecard` (our three exempt templates; Stockport's list differs). The rest is **12 handlers and 35 blocks in 30 templates, four of the blocks in `header.ejs`**, so porting `e14dd97` first would report on every page view. Slice C (the header's Sentry/PostHog gate, `window.tblServedByUs`) is the delicate one; keep `test/browser-sentry-gate.test.js` and `test/browser-posthog.test.js` passing. |
