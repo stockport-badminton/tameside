@@ -21,8 +21,10 @@ and nothing sets `void`), `5a240d2` (REARCH-07 step 6, already the off-season ro
 pair splits at the 2023/24 archive, which is a registration snapshot with **no games**:
 games start in Sep 2024 and none of the 6,246 use an old id, so ratings and history lose
 nothing. Folded into the off-season ratings row: `20f5735` and `417fe4b` (the "rarely
-playing" list). Undecided: Stockport's gap finder (`2091926`, then `563a726`), never ported
-here; `/admin/rearrangements` already flags clashes.
+playing" list). Left for now: Stockport's gap finder (`2091926`, then `563a726`). Theirs reads
+our database for cross-league clashes, so ours would need the reverse: the read-only
+Stockport credential the off-season ratings row also needs. `/admin/rearrangements`
+already flags clashes within our league.
 
 Reviewed 2 Dec 2026, against league-site `2ec10da`. Took `5164365` (homepage
 upcoming fixtures, and our Sunday fixtures post too, as an `outstanding` allowlist; nothing
