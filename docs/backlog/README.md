@@ -14,7 +14,7 @@ did not track. Keep it here, and keep it current: when something lands, move its
 `done/` or delete the row.
 
 Last reviewed 9 Dec 2026, against league-site `d1984a3`. Nothing to take now. Already ours:
-`71d3535` (an event id that isn't a number 404s; our route has been `/event/:id(\\d+)` all
+`71d3535` (an event id that isn't a number 404s; our route has been `/event/:id(\d+)` all
 along). Not ours: `d1984a3` (void fixtures in the orphan-drafts check; we have no such check
 and nothing sets `void`), `5a240d2` (REARCH-07 step 6, already the off-season row below), and
 **HARD-51** (`b36e54b`, one player on two ids). We do have 101 names on two ids, but every
