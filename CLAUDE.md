@@ -320,8 +320,8 @@ resolves the list with `Player.getEmails`, checks the sender, and forwards with
   clubs; the page proposes a fixture and new date, flags a non-home night, a clash, a
   past or out-of-season date, an already-moved fixture and a refusal, and **Apply** is the
   one write: `Fixture.rearrangeById`, row-locked, 409 for anything not
-  outstanding/rearranging, **Lewis Shield refused** (its replacement would lose
-  `lewis_round`), with the request's outcome recorded in the same transaction. Unlike
+  outstanding/rearranging (a Lewis Shield tie's replacement keeps its `lewis_round` and
+  handicap), with the request's outcome recorded in the same transaction. Unlike
   Stockport's queue, a captain can write directly, so an email may be a proposal rather
   than a settled change. `migrations/rearrangement-request.sql` first.
 - **Write jsonb with `sql.json(value)`, never `${JSON.stringify(v)}::jsonb`.** postgres.js
@@ -347,8 +347,9 @@ team-strength run's nameless `public` block (`TeamStrength.forecastFor`).
 - `header.ejs` takes `documentTitle`, `metaDescription` and `ogImage` overrides; a played
   match's `og:image` is its result card.
 - **Our card is 8 men's, 2 ladies' and 8 mixed games**, so "the edge" in a type is 60% of
-  that type's games, not Stockport's 3.6 of 6. A Lewis Shield tie gets no table places and
-  no forecast, and form and meetings count league matches only.
+  that type's games, not Stockport's 3.6 of 6. A Lewis Shield tie is also a league match
+  (below), so it gets table places and a forecast, with a line saying the cup is settled
+  on points plus the handicap; the report never says who went through.
 - Each extra (context, forecast, table) fails on its own and leaves its section out; a test
   that renders the page must stub `Fixture.getMatchContext`, `TeamStrength.forecastFor` and
   `League.getRunIn`, or it opens a DB connection.
@@ -953,7 +954,7 @@ holds a player whose games came out different. Without it a late scorecard left 
 game its players had played rated as if it had never happened, and every live publish used
 K=32 for everyone, because `getPrevRating` carries no games count. It shares
 `rateFixtureGames` with `recalcSeasonElo` and must keep agreeing with it: same fixture order
-(date, then id), lifetime games counts, Lewis Shield skipped, latest 18 games of a re-entered
+(date, then id), lifetime games counts, Lewis Shield ties rated, latest 18 games of a re-entered
 card. Capped at 40 fixtures (beyond that it writes nothing and says to backfill). A failure
 never fails the publish. `node tools/elo-rerate.js` dry-runs it; **`--rehearse` is the proof**
 (re-rate the season, then a chain from every fixture must find nothing to change; rolled
@@ -1008,6 +1009,16 @@ to browsers that opted in per team. Ported from Stockport's `1a5f9d2` (24 Nov 20
 
 ### Lewis Shield handicaps
 
+**Every Lewis tie is also a league fixture**: one of the two league meetings between its
+teams, flagged with `fixture.lewis_round`. Its games-won result counts in the tables, the
+run-in, ELO, team strength, form and meetings like any other; only who goes through in the
+cup is decided differently (total points plus the handicap, entered on `/admin/lewis`).
+Until Dec 2026 all of those filtered `lewis_round IS NULL` (from `fc3107d`, which took them
+for cup-only matches); no tie had been played, so nothing stored needed re-rating.
+`test/integration/league-tables.test.js` and `test/elo-chain.test.js` fail if the filter
+comes back. Filter on `lewis_round` only for what is genuinely the cup: the draw, the
+handicap, the "Lewis Shield" label.
+
 The Lewis Shield is played as a normal match and decided on **total points** over the 18
 games, with a handicap of points added to one side (Edgeley A beat College Green A 13-5 and
 351-285 on 2 Sep 2026; 70 to College Green would have won it for them). Built 23 Nov 2026:
@@ -1033,6 +1044,15 @@ row has no date).
 - `team.handicap` ('Scr', '-7', '-2H') is a per-team column copied with Stockport's schema
   and read by nothing. Not this.
 - `DEV_PLAYER=<id>` makes the dev-mode mock that player, e.g. a captain.
+- **The draw page says when each tie is** (Dec 2026), from `utils/lewisBracket.js`: a slot is
+  matched to fixtures by round and **unordered** team pair (the generator picks the home
+  side, not the draw), so a decided slot shows its date and an undecided one its possible
+  dates. **Every flagged fixture is also one leg of a real league meeting**, so saving a
+  result on `/admin/lewis` runs `Team.reconcileLewisFlags`: ties the draw now rules out get
+  `lewis_round` cleared and become plain league fixtures; `lewis_unflagged` remembers their
+  round so a corrected result puts them back. Unplayed fixtures only.
+  `migrations/lewis-unflagged.sql` first; `node tools/rehearse-lewis-flags.js [drawPos]`
+  rehearses it against production and rolls back.
 - Not done: semi-final and final ties have no fixture rows (the generator writes R1, R2 and
   QF only), so they can't get a handicap until they do; `/admin/lewis` doesn't show it.
 

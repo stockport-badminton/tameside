@@ -24,8 +24,9 @@
 // what /players/eloBackfillAll produces: the same fixture order (Fixture.getFixtureDetails,
 // date then id), the same per-game arithmetic (rateFixtureGames, which recalcSeasonElo also
 // uses), and the same starting state (getRatingStateBefore, which carries the lifetime
-// games-played count the backfill holds in memory). Like the backfill it skips Lewis Shield
-// fixtures, and rates only the latest 18 games of a fixture whose scorecard was re-entered.
+// games-played count the backfill holds in memory). Like the backfill it rates Lewis Shield
+// ties as the league meetings they also are, and rates only the latest 18 games of a fixture
+// whose scorecard was re-entered.
 
 const { sql } = require('./db_connect')
 const Fixture = require('../models/fixture')
@@ -91,7 +92,7 @@ function rateFixtureGames(games, fixturePlayers, fixture) {
 //   - rating and date: their latest rated game in backfill order — fixture date, then
 //     fixture id, then game id — across every season, as eloBackfillAll carries ratings over;
 //   - gamesCount: every rated game before this fixture (End > 0 is "rated": the backfill
-//     zeroes everything first and leaves Lewis Shield and superseded rows at 0);
+//     zeroes everything first and leaves superseded rows at 0);
 //   - rank: their current team's division, as Player.getPrevRatingBatch gives the backfill.
 // A player with no rated game starts at 1500 with nothing played, as the backfill starts them.
 async function getRatingStateBefore(fixtureId, playerIds, q = sql) {
@@ -112,7 +113,6 @@ async function getRatingStateBefore(fixtureId, playerIds, q = sql) {
     WHERE s.pid = ANY(${ids}::int[])
       AND s.rating > 0
       AND f.status = 'complete'
-      AND f.lewis_round IS NULL
       AND (f.date, f.id) < (SELECT date, id FROM fixture WHERE id = ${fixtureId})
     GROUP BY s.pid`
   const ranks = await q`
@@ -156,7 +156,7 @@ const currentSeasonFixtures = () => new Promise((resolve, reject) =>
 // opts.tx runs inside a caller's transaction instead of its own, and leaves the player
 // ratings alone; tools/elo-rerate.js --rehearse uses it to check a re-rate and roll back.
 async function rerateFrom(fixtureId, opts = {}) {
-  const season = (await currentSeasonFixtures()).filter(f => f.lewis_round == null)
+  const season = await currentSeasonFixtures()
   const start = season.findIndex(f => f.id == fixtureId)
   if (start < 0) return { fixtures: 0, games: 0, players: 0, skipped: 'not a complete league fixture this season' }
   const chain = season.slice(start)

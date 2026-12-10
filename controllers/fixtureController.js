@@ -1665,25 +1665,21 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                   }
                 ]
               }
-              // Lewis Shield (cup) fixtures don't count towards ELO: leave the
-              // Start/End columns to their DB defaults (End = 0 = unrated).
-              const isLewisFixture = FixtureIdResult[0].lewis_round != null
-              if (!isLewisFixture){
-                const fixtureRank = FixtureIdResult[0].rank
-                for (const game of gameObject.data){
-                  const { updateObj } = Game.calculateRating(game, prevScores, req.body.date, fixtureRank)
-                  Object.assign(game, updateObj)
-                  for (const [pidKey, endKey] of [
-                    ['homePlayer1', 'homePlayer1End'],
-                    ['homePlayer2', 'homePlayer2End'],
-                    ['awayPlayer1', 'awayPlayer1End'],
-                    ['awayPlayer2', 'awayPlayer2End'],
-                  ]){
-                    const pid = game[pidKey]
-                    if (pid && pid != 0 && prevScores[pid]){
-                      prevScores[pid].rating = updateObj[endKey]
-                      prevScores[pid].date = req.body.date
-                    }
+              // A Lewis Shield tie is rated like any fixture: it is also a league meeting.
+              const fixtureRank = FixtureIdResult[0].rank
+              for (const game of gameObject.data){
+                const { updateObj } = Game.calculateRating(game, prevScores, req.body.date, fixtureRank)
+                Object.assign(game, updateObj)
+                for (const [pidKey, endKey] of [
+                  ['homePlayer1', 'homePlayer1End'],
+                  ['homePlayer2', 'homePlayer2End'],
+                  ['awayPlayer1', 'awayPlayer1End'],
+                  ['awayPlayer2', 'awayPlayer2End'],
+                ]){
+                  const pid = game[pidKey]
+                  if (pid && pid != 0 && prevScores[pid]){
+                    prevScores[pid].rating = updateObj[endKey]
+                    prevScores[pid].date = req.body.date
                   }
                 }
               }
@@ -1709,18 +1705,16 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                   // matches after it rated as if it had never been played (Stockport e32f745).
                   // The ratings computed above are only a first answer, so a chain failure
                   // still leaves the result rated. Never fails the publish.
-                  if (!isLewisFixture){
-                    const ratedIds = Object.entries(prevScores)
-                      .filter(([id, p]) => parseInt(id, 10) > 0 && p && typeof p.rating !== 'undefined')
-                      .map(([id]) => parseInt(id, 10));
-                    eloChain.rerateFrom(FixtureIdResult[0].id)
-                      .catch(chainErr => {
-                        console.error(`[elo-chain] fixture ${FixtureIdResult[0].id} failed: ${chainErr.message}`);
-                        Sentry.captureException(chainErr, { tags: { step: 'elo chain' } });
-                      })
-                      .then(() => Player.refreshRatings(ratedIds))
-                      .catch(rateErr => console.error(`elo rating refresh err: ${rateErr.message}`));
-                  }
+                  const ratedIds = Object.entries(prevScores)
+                    .filter(([id, p]) => parseInt(id, 10) > 0 && p && typeof p.rating !== 'undefined')
+                    .map(([id]) => parseInt(id, 10));
+                  eloChain.rerateFrom(FixtureIdResult[0].id)
+                    .catch(chainErr => {
+                      console.error(`[elo-chain] fixture ${FixtureIdResult[0].id} failed: ${chainErr.message}`);
+                      Sentry.captureException(chainErr, { tags: { step: 'elo chain' } });
+                    })
+                    .then(() => Player.refreshRatings(ratedIds))
+                    .catch(rateErr => console.error(`elo rating refresh err: ${rateErr.message}`));
                   Fixture.getFixtureDetailsById(FixtureIdResult[0].id,function(err,getFixtureDetailsResult){
                     if(err) res.send(err)
                     const zapObject = {
@@ -1927,15 +1921,15 @@ async function eventExtras(f) {
       return null;
     }
   };
-  const cup = f.lewisRound != null;
+  // A Lewis Shield tie is also a league meeting, so it gets both: the forecast is of its
+  // games (the league result), not of the handicapped cup result.
   const [context, forecast] = await Promise.all([
     settle('match context', () => Fixture.getMatchContext(f)),
-    // A Lewis Shield tie is not in the forecast: the rating does not model the handicap.
-    cup ? null : settle('forecast', () => TeamStrength.forecastFor(f.id, f.homeTeamId, f.awayTeamId)),
+    settle('forecast', () => TeamStrength.forecastFor(f.id, f.homeTeamId, f.awayTeamId)),
   ]);
-  // The table as it stands, for a league fixture still to play in the current season.
+  // The table as it stands, for a fixture still to play in the current season.
   let standings = null;
-  if (!cup && f.homeScore == null && context && context.season === seasonModel.current()) {
+  if (f.homeScore == null && context && context.season === seasonModel.current()) {
     const rows = await settle('standings', () => League.getRunIn());
     if (rows) standings = rows.filter(r => r.divisionName === f.divisionName);
   }
@@ -1957,7 +1951,7 @@ exports.fixture_event_detail = async function(req, res, next) {
 
     const archived = context && context.season && context.season !== seasonModel.current() ? context.season : undefined;
     const matchup = `${f.homeTeam} vs ${f.awayTeam}`;
-    const competition = f.lewisRound != null ? 'Lewis Shield' : f.divisionName;
+    const competition = f.lewisRound != null ? [f.divisionName, 'Lewis Shield'].filter(Boolean).join(' & ') : f.divisionName;
     const kind = preview.state === 'result' ? `${f.homeScore}–${f.awayScore} result`
       : preview.state === 'upcoming' ? (preview.forecast ? 'preview & prediction' : 'preview') : 'fixture';
     // A finished match's social card, which exists on demand for every result.

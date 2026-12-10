@@ -83,16 +83,18 @@ describe('wiring that keeps the chain equal to a backfill', () => {
     assert.match(src, /ORDER BY f\.date DESC, f\.id DESC, g\.id DESC, s\.slot DESC/);
     assert.match(src, /AND s\.rating > 0/);
     assert.match(src, /AND f\.status = 'complete'/);
-    assert.match(src, /AND f\.lewis_round IS NULL/);
+    // Lewis Shield ties are rated: each is also a league meeting.
+    assert.doesNotMatch(src, /lewis_round/);
     assert.match(src, /\(f\.date, f\.id\) < \(SELECT date, id FROM fixture WHERE id = /);
   });
 
-  it('publishing a league result runs the chain, and its failure never fails the publish', () => {
+  it('publishing a result runs the chain, and its failure never fails the publish', () => {
     const src = read('controllers/fixtureController.js');
     const i = src.indexOf('eloChain.rerateFrom(FixtureIdResult[0].id)');
     assert.ok(i > 0, 'the publish path calls the chain');
-    assert.ok(src.lastIndexOf('if (!isLewisFixture){', i) > src.lastIndexOf('Game.createBatch(gameObject', i),
-      'after the games are written, and only for a league fixture');
+    assert.ok(src.lastIndexOf('Game.createBatch(gameObject', i) > 0, 'after the games are written');
+    // Lewis Shield ties included: each is also a league meeting.
+    assert.doesNotMatch(src, /isLewisFixture/);
     assert.match(src.slice(i, i + 600), /\.catch\(chainErr =>[\s\S]*Sentry\.captureException[\s\S]*\.then\(\(\) => Player\.refreshRatings\(ratedIds\)\)/);
   });
 });

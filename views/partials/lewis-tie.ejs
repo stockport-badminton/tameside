@@ -1,0 +1,22 @@
+<%# When a Lewis tie is played (teamController.lewisTies). Decided: its date. Otherwise the
+    fixtures it could still turn out to be, folded away: a quarter-final slot can have six
+    before round 1. <details> rather than a script, so it works without JS and under CSP. %>
+<% if (tie && tie.options.length) { %>
+  <div class="match-when">
+    <% if (tie.decided) { %>
+      <%- icon('calendar', { variant: 'regular' }) %>
+      <a href="<%= tie.options[0].href %>"><%= tie.options[0].date %></a>
+    <% } else { %>
+      <details>
+        <summary><%- icon('calendar', { variant: 'regular' }) %> Possible dates (<%= tie.options.length %>)</summary>
+        <ul>
+          <% tie.options.forEach(function (o) { %>
+            <li><a href="<%= o.href %>"><span class="match-when-date"><%= o.date %></span> <%= o.teams %></a></li>
+          <% }) %>
+        </ul>
+      </details>
+    <% } %>
+  </div>
+<% } else if (tie && tie.decided) { %>
+  <div class="match-when match-when-tba"><%- icon('calendar', { variant: 'regular' }) %> Date to be arranged</div>
+<% } %>

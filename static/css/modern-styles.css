@@ -1599,6 +1599,42 @@ table.dataTable > tbody > tr.status-void {
     font-weight: 700;
 }
 
+/* When a Lewis tie is played (views/partials/lewis-tie.ejs). */
+.match-when {
+    padding: 0 1rem 0.6rem;
+    font-size: 0.85rem;
+    color: #1e3c72;
+}
+
+.match-when .icon {
+    width: 0.9em;
+    height: 0.9em;
+    vertical-align: -0.1em;
+}
+
+.match-when summary {
+    cursor: pointer;
+}
+
+.match-when ul {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+}
+
+.match-when li {
+    margin: 0.2rem 0;
+}
+
+.match-when-date {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.match-when-tba {
+    color: #6c757d;
+}
+
 .team-score {
     font-size: 1.5rem;
     font-weight: 700;

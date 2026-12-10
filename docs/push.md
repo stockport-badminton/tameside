@@ -18,8 +18,8 @@ rearranging and conceded fixtures send nothing. The body is the home team's `sta
 venue and the division, leaving out whatever is null. The tap opens the event page
 (`eventPath`). A conceded fixture (`/admin/fixture/:id/concede`) sends no result.
 
-**Lewis Shield ties are included, and say "Lewis Shield"** instead of the home team's
-division. Each Lewis fixture row is a real match on its date (confirmed 24 Nov 2026), and none
+**Lewis Shield ties are included, and say "<division> & Lewis Shield"**, since each is also
+a league meeting. Each Lewis fixture row is a real match on its date (confirmed 24 Nov 2026), and none
 duplicates a league row for the same teams and day, so a tie gets one reminder.
 
 ## Pieces

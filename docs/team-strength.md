@@ -22,7 +22,7 @@ fixture and a profile per team) for the event pages (rows 3 and 4) to read throu
 - `RUBBERS` is our card: Open A (M1+M2 v M1+M2), Open B (M3+M4 v M3+M4), Open C and D (one
   side's top pair against the other's bottom pair), Ladies, and Mixed A-D (M1/L1, M2/L2,
   M3/L1, M4/L2). A rubber picks per side because Open C and D cross the order.
-- Left out of the fit: Lewis Shield fixtures, any game with player 0 ("No Player"), a
+- Left out of the fit: any game with player 0 ("No Player"), a
   repeated player, a 21-0 walkover, and the older entry of a re-entered scorecard.
 - `models/teamStrength.js` reads the games and stores a run in `strength_run`
   (`migrations/strength-run.sql`), keeping the last 14. The payload is written with
@@ -43,7 +43,8 @@ fixture and a profile per team) for the event pages (rows 3 and 4) to read throu
 - **The places up and down** come from the `promotion_places` site setting (row 6).
 - **`formSd` scales with the season left** (`formSdFor`): 0.15 at the start, 0.1 from
   about January, as the backtest measured.
-- Lewis Shield ties are neither predicted nor projected.
+- Lewis Shield ties are predicted and projected like any fixture: each is also a league
+  meeting (until Dec 2026 they were left out).
 
 ## The backtest
 

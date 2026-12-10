@@ -85,13 +85,15 @@ describe('an upcoming fixture', () => {
     assert.match(res.text, /Hyde A host Medlock A in Division 1/);
   });
 
-  it('a Lewis Shield tie asks for no forecast and no table', async () => {
+  it('a Lewis Shield tie is also a league match: forecast, table, division and the cup', async () => {
     stub({ row: { ...ROW, lewisRound: 2 } });
     const res = await request(app).get(URL);
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(TeamStrength.forecastFor.mock.callCount(), 0);
-    assert.strictEqual(League.getRunIn.mock.callCount(), 0);
-    assert.match(res.text, /Lewis Shield/);
+    assert.strictEqual(TeamStrength.forecastFor.mock.callCount(), 1);
+    assert.strictEqual(League.getRunIn.mock.callCount(), 1);
+    assert.match(res.text, /<span>Division 1<\/span>/);
+    assert.match(res.text, /<span>Lewis Shield<\/span>/);
+    assert.match(res.text, /Division 1 &amp; Lewis Shield/);
   });
 });
 

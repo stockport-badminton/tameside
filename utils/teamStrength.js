@@ -28,8 +28,8 @@
 //   setting was re-chosen by tools/strength-backtest.js on our own seasons, tuned on
 //   2025/26 and reported on 2026/27, which the tuning never saw. Their numbers (75.3%
 //   against the ELO's 71.2%) are not ours and are not quoted as ours.
-// - Lewis Shield games and player 0 ("No Player") are left out: a cup tie between
-//   divisions plays to different stakes, and player 0 is a short side, not a person.
+// - Player 0 ("No Player") is left out: a short side, not a person. Lewis Shield ties are
+//   in: each is also a league meeting.
 
 const DAY = 86400000
 

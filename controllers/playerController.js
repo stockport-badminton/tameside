@@ -324,8 +324,7 @@ const isValidSeasonName = seasonModel.isValidName
 // Returns { fixtures, gamesProcessed, gamesSkipped, knownRatings }.
 // carryoverRatings: optional map of { playerId: { rating, date, rank, gamesCount } }
 // seeded from a previous season's run so ratings carry across season boundaries
-// without a DB round-trip. Lewis Shield fixtures are skipped — cup games don't
-// count towards ELO and keep the End = 0 "unrated" sentinel.
+// without a DB round-trip. Lewis Shield ties are rated: each is also a league meeting.
 async function recalcSeasonElo(seasonParam, carryoverRatings = {}) {
   await Game.resetSeasonElo(seasonParam)
 
@@ -335,15 +334,12 @@ async function recalcSeasonElo(seasonParam, carryoverRatings = {}) {
   const rows = await getFixtureDetailsP(searchObj)
   let gamesProcessed = 0
   let gamesSkipped = 0
-  let lewisFixturesSkipped = 0
 
   // knownRatings accumulates every player's latest End rating across fixtures so we
   // never need to re-query the DB mid-season (which was resetting everyone to 1500).
   const knownRatings = { ...carryoverRatings }
 
   for (const fixture of rows) {
-    if (fixture.lewis_round != null) { lewisFixturesSkipped++; continue }
-
     // Collect all player IDs for this fixture (0 = walkover slot, never tracked).
     let fixturePlayers = {}
     for (const key of ['homeMan1','homeMan2','homeMan3','homeMan4','homeLady1','homeLady2',
@@ -403,7 +399,7 @@ async function recalcSeasonElo(seasonParam, carryoverRatings = {}) {
       .map(([id, p]) => [parseInt(id, 10), p.rating]))
   }
 
-  return { fixtures: rows.length, gamesProcessed, gamesSkipped, lewisFixturesSkipped, knownRatings }
+  return { fixtures: rows.length, gamesProcessed, gamesSkipped, knownRatings }
 }
 
 function isEloAdmin(req) {
@@ -421,7 +417,7 @@ exports.player_elo_full_recalc = async function(req, res, next) {
       return res.status(400).send(`Invalid season name: ${seasonParam}`)
     }
     const result = await recalcSeasonElo(seasonParam)
-    res.send(`Full recalc complete (season: ${seasonParam || 'current'}). Fixtures: ${result.fixtures}; games processed: ${result.gamesProcessed}; skipped: ${result.gamesSkipped}; Lewis fixtures skipped: ${result.lewisFixturesSkipped}`)
+    res.send(`Full recalc complete (season: ${seasonParam || 'current'}). Fixtures: ${result.fixtures}; games processed: ${result.gamesProcessed}; skipped: ${result.gamesSkipped}`)
   } catch (err) {
     next(err)
   }
@@ -461,7 +457,7 @@ exports.player_elo_backfill_all = async function(req, res, next) {
         const r = await recalcSeasonElo(seasonParam, carryoverRatings)
         carryoverRatings = r.knownRatings
         results.push({ season: s.name, ...r })
-        res.write(`${r.fixtures} fixtures, ${r.gamesProcessed} games processed, ${r.lewisFixturesSkipped} Lewis fixtures skipped\n`); flush()
+        res.write(`${r.fixtures} fixtures, ${r.gamesProcessed} games processed\n`); flush()
       } catch (seasonErr) {
         res.write(`skipped (${seasonErr.message})\n`); flush()
       }

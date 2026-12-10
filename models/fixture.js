@@ -548,7 +548,7 @@ exports.getOutstandingFixtureId = async function(obj,done){
   // What an event page says about a fixture beyond the fixture itself (utils/fixturePreview.js,
   // ported from Stockport's getMatchContext, 6801d52): each team's league results this season
   // before this date, their last four league meetings, and this fixture's games by type.
-  // Lewis Shield ties are left out of form and meetings: a handicapped cup tie is not form.
+  // Lewis Shield ties count in both: each is also a league meeting.
   // `f` is a getFixtureEventById row. Promise-returning, unlike its neighbours.
   exports.getMatchContext = async function(f) {
     const before = new Date(f.date)
@@ -564,7 +564,6 @@ exports.getOutstandingFixtureId = async function(obj,done){
       JOIN team h ON h.id = fixture."homeTeam"
       JOIN team a ON a.id = fixture."awayTeam"
       WHERE fixture."homeScore" IS NOT NULL AND fixture."awayScore" IS NOT NULL
-        AND fixture.lewis_round IS NULL
         AND (fixture.status IS NULL OR fixture.status NOT IN ('void', 'rearranged', 'rearranging'))
         AND fixture.date < ${before}`
     const [form, meetings, games] = await Promise.all([
@@ -850,6 +849,12 @@ FROM (SELECT "fixturePlayers".*, club.name
     }
   }
 
+  // A Lewis Shield tie's handicap (lewis_handicap, keyed by fixture) follows it to the row
+  // that replaces it, or the secretary's figure would sit on the superseded original.
+  async function moveLewisHandicap(tx, fromId, toId) {
+    await tx`UPDATE lewis_handicap SET fixture = ${toId} WHERE fixture = ${fromId}`;
+  }
+
   /**
    * Rearrange a fixture: no date marks it 'rearranging'; a date marks it 'rearranged'
    * (the superseded original) and inserts a fresh 'outstanding' row on the new date.
@@ -878,7 +883,7 @@ FROM (SELECT "fixturePlayers".*, club.name
               AND "awayTeam".name = ${updateObj.awayteam}
             ORDER BY fixture.date
             LIMIT 1)
-          RETURNING id, "homeTeam", "awayTeam"`;
+          RETURNING id, "homeTeam", "awayTeam", lewis_round`;
         if (!original) {
           const err = new Error('No outstanding fixture found for ' + updateObj.hometeam + ' v ' + updateObj.awayteam);
           err.status = 404;
@@ -886,9 +891,10 @@ FROM (SELECT "fixturePlayers".*, club.name
         }
         if (!newDate) return { id: original.id, status: 'rearranging' };
         const [fresh] = await tx`
-          INSERT INTO fixture ("homeTeam", "awayTeam", "date", "status")
-          VALUES (${original.homeTeam}, ${original.awayTeam}, ${newDate}, 'outstanding')
+          INSERT INTO fixture ("homeTeam", "awayTeam", "date", "status", lewis_round)
+          VALUES (${original.homeTeam}, ${original.awayTeam}, ${newDate}, 'outstanding', ${original.lewis_round})
           RETURNING id`;
+        await moveLewisHandicap(tx, original.id, fresh.id);
         return { id: original.id, status: 'rearranged', newFixture: fresh.id };
       });
       done(null, result);
@@ -907,8 +913,8 @@ FROM (SELECT "fixturePlayers".*, club.name
    * Only a fixture still to be played can move: one already played, conceded or rearranged
    * is refused with 409, which is also what stops a second press of Apply (or a second tab)
    * archiving the replacement's predecessor twice. The row is locked first, so two presses
-   * cannot both pass that check. A Lewis Shield fixture is refused too: its replacement
-   * would lose its `lewis_round`, and the bracket has its own page.
+   * cannot both pass that check. A Lewis Shield tie moves like any league fixture (it is
+   * one): the replacement keeps its `lewis_round` and any handicap already set.
    *
    * `withinTransaction(tx, result)` runs after the write in the same transaction, so the
    * caller's record of it commits or rolls back with it. Resolves
@@ -930,7 +936,6 @@ FROM (SELECT "fixturePlayers".*, club.name
       if (fixture.homeScore != null || !['outstanding', 'rearranging'].includes(status)) {
         throw fail(409, `fixture ${fixtureId} is already ${fixture.homeScore != null ? 'played' : status}`);
       }
-      if (fixture.lewis_round != null) throw fail(409, `fixture ${fixtureId} is a Lewis Shield match; move it on the Lewis page`);
       if (newDate && newDate === fixture.day) throw fail(400, 'the new date is the date it already has');
 
       let result;
@@ -942,9 +947,10 @@ FROM (SELECT "fixturePlayers".*, club.name
         // A wall-clock string, as rearrangeByTeamNames inserts: a JS Date would be converted
         // through the process's zone and could land a day early over BST.
         const [fresh] = await tx`
-          INSERT INTO fixture ("homeTeam", "awayTeam", "date", "status")
-          VALUES (${fixture.homeTeam}, ${fixture.awayTeam}, ${newDate}, 'outstanding')
+          INSERT INTO fixture ("homeTeam", "awayTeam", "date", "status", lewis_round)
+          VALUES (${fixture.homeTeam}, ${fixture.awayTeam}, ${newDate}, 'outstanding', ${fixture.lewis_round})
           RETURNING id::int AS id`;
+        await moveLewisHandicap(tx, fixtureId, fresh.id);
         result = { action: 'rearranged', fixtureId, replacementId: fresh.id, date: newDate };
       }
       if (withinTransaction) await withinTransaction(tx, result);

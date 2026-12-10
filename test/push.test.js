@@ -118,9 +118,9 @@ describe('notifications', () => {
     assert.strictEqual(tomorrow.tag, 'reminder-tomorrow-304');
   });
 
-  it('a Lewis Shield tie says Lewis Shield, not the home team\'s division (ours alone)', () => {
-    assert.strictEqual(N.reminderNotification(fixture({ lewisRound: 2 }), 'tonight').body, '7:30pm · Hyde Leisure Pool · Lewis Shield');
-    assert.strictEqual(N.resultNotification(fixture({ lewisRound: 3, status: 'complete', homeScore: 9, awayScore: 9 })).body, 'Result · Lewis Shield');
+  it('a Lewis Shield tie names its division and the Lewis Shield: it is both (ours alone)', () => {
+    assert.strictEqual(N.reminderNotification(fixture({ lewisRound: 2 }), 'tonight').body, '7:30pm · Hyde Leisure Pool · Division 2 & Lewis Shield');
+    assert.strictEqual(N.resultNotification(fixture({ lewisRound: 3, status: 'complete', homeScore: 9, awayScore: 9 })).body, 'Result · Division 2 & Lewis Shield');
   });
 
   it('a reminder leaves out what is not known', () => {

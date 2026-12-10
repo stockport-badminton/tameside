@@ -55,8 +55,9 @@ exports.getLeagueTable = async function(division,season,done){
     seasonName = await seasonModel.hasSnapshot(season) ? season : ''
   }
   division = division.replace('-',' ');
-  // Lewis Shield ties (fixture.lewis_round, from 2026/27) are filtered out below: they are
-  // published through the same path as a league result, so they carry a homeScore.
+  // Lewis Shield ties (fixture.lewis_round) are counted: each is also a league meeting, one
+  // of the pair's two legs, and its games-won result is the league result. Only who goes
+  // through in the cup is decided differently (total points plus the handicap).
 
   // /tables/:division. Retried on a dead connection — see withRetry in
   // utils/db_connect.js. The thunk rebuilds the whole template, which matters here:
@@ -89,7 +90,6 @@ FROM (
                             AND fixture."date" < season."endDate")
                         where
                             season."name" = ${ season }
-                            AND fixture.lewis_round IS NULL
                         UNION ALL
                         SELECT
                             fixture."date", CASE
@@ -108,7 +108,6 @@ FROM (
                             AND fixture."date" < season."endDate")
                         where
                             season."name" = ${ season }
-                            AND fixture.lewis_round IS NULL
                     ) AS a
                 GROUP BY
                     a."teamId"
@@ -212,9 +211,7 @@ ${
   )
 where
   season.name = ${ season }
-  -- Lewis Shield ties are a cup, not the league: from 2026/27 they are fixture rows,
-  -- and a result entered through /email-scorecard sets homeScore like any other.
-  AND fixture.lewis_round IS NULL
+  -- Lewis Shield ties are counted: each is also a league meeting (see getLeagueTable).
 group by
   team.name
 order by
@@ -228,8 +225,8 @@ order by
 // This season's standings with the fixtures each team has left, for the run-in page and the
 // team-strength projection (utils/leagueRunIn.js, controllers/teamStrengthController.js).
 // Ported from Stockport's League.getRunIn (097de0a). Games won count exactly as the
-// /tables query counts them: every scored league fixture, less penalties, Lewis Shield ties
-// left out. A fixture is still to play while it has no score and is outstanding or being
+// /tables query counts them: every scored fixture, less penalties, Lewis Shield ties
+// included (each is also a league meeting). A fixture is still to play while it has no score and is outstanding or being
 // rearranged; a superseded `rearranged` row is left out, as its replacement is counted.
 // Ordered as /tables orders them, then by team.divRank. Numbers come back as numbers.
 exports.getRunIn = async function() {
@@ -246,13 +243,13 @@ exports.getRunIn = async function() {
                CASE WHEN f."homeScore" IS NOT NULL THEN 1 ELSE 0 END AS played,
                CASE WHEN f."homeScore" IS NULL AND f.status IN ('outstanding', 'rearranging') THEN 1 ELSE 0 END AS remaining
         FROM fixture f JOIN season ON f.date > season."startDate" AND f.date < season."endDate"
-        WHERE season.name = ${season} AND f.lewis_round IS NULL
+        WHERE season.name = ${season}
         UNION ALL
         SELECT f."awayTeam", f."awayScore", f."homeScore",
                CASE WHEN f."awayScore" IS NOT NULL THEN 1 ELSE 0 END,
                CASE WHEN f."awayScore" IS NULL AND f.status IN ('outstanding', 'rearranging') THEN 1 ELSE 0 END
         FROM fixture f JOIN season ON f.date > season."startDate" AND f.date < season."endDate"
-        WHERE season.name = ${season} AND f.lewis_round IS NULL
+        WHERE season.name = ${season}
       ) AS x
       GROUP BY x.team
     ) AS s

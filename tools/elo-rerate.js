@@ -40,14 +40,13 @@ const id = args.find(a => /^\d+$/.test(a));
 async function firstFixtureId() {
   const rows = await new Promise((resolve, reject) =>
     Fixture.getFixtureDetails({ status: 'complete' }, (err, r) => err ? reject(err) : resolve(r || [])));
-  const first = rows.find(f => f.lewis_round == null);
-  return first && first.id;
+  return rows[0] && rows[0].id;
 }
 
 async function rehearse() {
   const fixtures = (await new Promise((resolve, reject) =>
     Fixture.getFixtureDetails({ status: 'complete' }, (err, r) => err ? reject(err) : resolve(r || []))))
-    .filter(f => f.lewis_round == null);
+;
   let report;
   try {
     await sql.begin(async tx => {

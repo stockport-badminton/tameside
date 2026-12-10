@@ -1,6 +1,6 @@
 // What a notification says. Pure: a fixture row from models/push.js in, a payload out.
 // Ported from Stockport (league-site 1a5f9d2). Ours alone: a Lewis Shield tie is labelled
-// "Lewis Shield", not with the home team's league division.
+// with its division and "Lewis Shield", since it is also a league meeting.
 
 const { eventPath } = require('../siteUrl');
 
@@ -32,8 +32,10 @@ function startTimeText(t) {
 
 const teamsOf = f => [Number(f.homeTeamId), Number(f.awayTeamId)];
 
-/** "Lewis Shield" for a cup tie, otherwise the division. */
-const competitionOf = f => (f.lewisRound != null ? 'Lewis Shield' : f.divisionName);
+/** The division, and "Lewis Shield" too for a tie that is also a cup match. */
+const competitionOf = f => (f.lewisRound != null
+  ? [f.divisionName, 'Lewis Shield'].filter(Boolean).join(' & ')
+  : f.divisionName);
 
 /** A published result, or null when the fixture has no result to announce. */
 function resultNotification(f) {

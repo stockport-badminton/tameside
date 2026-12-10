@@ -2,7 +2,9 @@ require('dotenv').config()
 const contentful = require('contentful')
 // Absolute urls come from configuration, not from req.get('host'): Firebase Hosting
 // rewrites Host to the Cloud Run hostname. See utils/siteUrl.js.
-const { canonicalFor } = require('../utils/siteUrl');
+const { canonicalFor, eventPath } = require('../utils/siteUrl');
+const lewisBracket = require('../utils/lewisBracket');
+const { longDate, shortDate } = require('../utils/ukDate');
 let { BLOCKS } = require('@contentful/rich-text-types') 
 let { documentToHtmlString } = require('@contentful/rich-text-html-renderer');
 let Team = require('../models/teams');
@@ -74,16 +76,25 @@ exports.lewis_draw = async function(req, res,next) {
     searchObj.season = req.params.season
   }
 
+  // When and where each tie is: the current season only, since only its fixtures carry a
+  // lewis_round. Fails on its own: the draw still renders, without dates.
+  let ties = {}
+  if (!searchObj.season || searchObj.season === seasonModel.current()) {
+    try {
+      ties = await lewisTies()
+    } catch (err) {
+      console.error('[lewis] tie dates failed:', err.message)
+    }
+  }
+
   Team.getLewis(searchObj,function(err,rows){
     if(err){
       next(err);
       console.log(err)
     }
     else{
-      // console.log(rows)
       var otherArray = rows.reduce(function(obj,row){
-        // console.log(row)
-        obj[row.drawPos] = {"homeTeam":row.homeTeamName,"awayTeam":row.awayTeamName,"homeScore":row.homeScore,"awayScore":row.awayScore,"prelims":row.lewisPrelims}; 
+        obj[row.drawPos] = {"homeTeam":row.homeTeamName,"awayTeam":row.awayTeamName,"homeScore":row.homeScore,"awayScore":row.awayScore,"prelims":row.lewisPrelims,"tie":ties[Number(row.drawPos)] || null};
         return obj;
       }, {});
       
@@ -102,6 +113,30 @@ exports.lewis_draw = async function(req, res,next) {
     }
   })
 }
+// "Tue 12 Jan 2027"
+const tieDate = d => `${longDate(d).slice(0, 3)} ${shortDate(d)}`
+
+// drawPos -> { decided, options: [{ teams, date, href }] } for the slots that have fixtures
+// (prelims, round 1, quarter-finals). A decided slot has one option, its tie; an undecided
+// one lists every fixture it could still turn out to be. See utils/lewisBracket.js.
+async function lewisTies() {
+  const [bracket, meta, fixtures] = await Promise.all([getLewisBracketP(), getLewisMetaP(), Team.getLewisFixtures()])
+  const { slots } = lewisBracket.analyse({ bracket, prelimCount: meta.prelimCount, jValues: meta.jValues, fixtures })
+  const out = {}
+  for (const slot of slots.values()) {
+    if (slot.round > 3) continue
+    out[slot.drawPos] = {
+      decided: slot.decided,
+      options: slot.candidates.map(f => ({
+        teams: `${f.homeName} v ${f.awayName}`,
+        date: tieDate(f.date),
+        href: eventPath({ id: f.id, date: f.date, homeTeam: f.homeName, awayTeam: f.awayName }),
+      })),
+    }
+  }
+  return out
+}
+
 /* ------------------------------------------------------------------ *
  * Superadmin team admin UI: list (grouped by division), add/edit, and
  * one-click promotion / relegation between adjacent divisions.
@@ -299,6 +334,17 @@ exports.admin_lewis_result = async function (req, res, next) {
       msg += `; winner advanced to slot ${result.advance.targetDrawPos} (${result.advance.side})`;
     } else if (result.advance && result.advance.reason === 'target-already-played') {
       msg += '; next round already has a result, winner NOT advanced';
+    }
+    // Ties this result rules out go back to being league fixtures only (and a corrected
+    // result puts back any it had wrongly cleared). The result is saved either way.
+    try {
+      const flags = await Team.reconcileLewisFlags();
+      const list = fs => fs.map(f => `${f.homeName} v ${f.awayName} (${tieDate(f.date)})`).join(', ');
+      if (flags.unflagged.length) msg += `; no longer Lewis ties, league only: ${list(flags.unflagged)}`;
+      if (flags.restored.length) msg += `; Lewis ties again: ${list(flags.restored)}`;
+    } catch (err) {
+      console.error('[lewis] reconcile failed:', err.message);
+      msg += '; could NOT update the fixture flags: ' + err.message;
     }
     res.redirect('/admin/lewis?msg=' + encodeURIComponent(msg));
   } catch (err) {

@@ -11,8 +11,8 @@ const seasonModel = require('./season')
 const KEEP_RUNS = 14
 
 // Every league game with a score, with its fixture's teams, the season it was played in and
-// the ELO each player went in with (for the backtest's comparison). Lewis Shield fixtures
-// are left out: a cup tie between divisions, with a handicap, is not league form. What
+// the ELO each player went in with (for the backtest's comparison). Lewis Shield ties are
+// included: each is also a league meeting, one of the pair's two legs. What
 // counts as a real game (no player 0, four different players, no 21-0 walkover) is the
 // model's decision, made in utils/teamStrength.js usableGame.
 exports.games = async function () {
@@ -26,7 +26,6 @@ exports.games = async function () {
     JOIN fixture f ON f.id = g.fixture
     JOIN season s ON f.date > s."startDate" AND f.date < s."endDate"
     WHERE g."homeScore" IS NOT NULL AND g."awayScore" IS NOT NULL
-      AND f.lewis_round IS NULL
       AND f.date <= now()
     ORDER BY f.date, g.id`
 }
@@ -117,8 +116,8 @@ exports.latest = async function () {
 }
 
 // This season's league fixtures still to play, as League.getRunIn counts them: no score,
-// outstanding or being rearranged, Lewis Shield left out (a handicap cup between divisions
-// is not something the rating predicts). `thisWeek`: due by the end of the coming seven UK
+// outstanding or being rearranged, Lewis Shield ties included (each is also a league
+// meeting; the rating predicts its games, not the handicapped cup result). `thisWeek`: due by the end of the coming seven UK
 // days, which takes in one whose date has passed with no result yet (`overdue`) — played
 // and not entered, or not played and not yet rearranged (Stockport 750637a).
 exports.remainingFixtures = async function () {
@@ -132,7 +131,6 @@ exports.remainingFixtures = async function () {
     WHERE s.name = ${seasonModel.current()}
       AND f."homeScore" IS NULL
       AND f.status IN ('outstanding', 'rearranging')
-      AND f.lewis_round IS NULL
     ORDER BY f.date, f.id`
   return rows.map(r => ({ ...r, id: Number(r.id), homeTeam: Number(r.homeTeam), awayTeam: Number(r.awayTeam) }))
 }
@@ -167,7 +165,6 @@ exports.pairGames = async function (ids, seasons) {
     LEFT JOIN team ht ON ht.id = f."homeTeam"
     LEFT JOIN team at ON at.id = f."awayTeam"
     WHERE g."homeScore" IS NOT NULL AND g."awayScore" IS NOT NULL
-      AND f.lewis_round IS NULL
       -- Only the latest entry of a re-entered scorecard: its 18 rows are one insert.
       AND g.id > (SELECT max(id) - 18 FROM game WHERE fixture = g.fixture)
       AND (g."homePlayer1" IN ${sql(ids)} OR g."homePlayer2" IN ${sql(ids)}

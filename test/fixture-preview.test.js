@@ -119,15 +119,19 @@ describe('buildPreview', () => {
     }
   });
 
-  it('describes a Lewis Shield tie as a cup tie: no table places, no forecast', () => {
+  // A Lewis Shield tie is also one of the pair's two league meetings.
+  it('describes a Lewis Shield tie as the league match it is, plus the cup', () => {
     const standings = [{ id: 22, gamesWon: 20, gamesLost: 16, played: 2 }, { id: 11, gamesWon: 10, gamesLost: 8, played: 1 }];
     const p = P.buildPreview({ fixture: fixture({ lewisRound: 2 }), forecast: forecast(), standings });
-    assert.match(text(p), /Hyde B host Mellor A in the Lewis Shield/);
-    assert.strictEqual(p.forecast, null);
-    assert.strictEqual(p.home.position, null);
-    assert.doesNotMatch(text(p), /Division 2/);
+    assert.match(text(p), /Hyde B host Mellor A in Division 2/);
+    assert.match(text(p), /also a Lewis Shield tie, settled on total points with a handicap/);
+    assert.notStrictEqual(p.forecast, null);
+    assert.notStrictEqual(p.home.position, null);
+    // The games decide the league result, not the cup: the report must not say who went through.
     const done = P.buildPreview({ fixture: fixture({ lewisRound: 2, status: 'complete', homeScore: 10, awayScore: 8 }) });
-    assert.match(text(done), /in the Lewis Shield/);
+    assert.match(text(done), /beat .* in Division 2/);
+    assert.doesNotMatch(text(done), /in the Lewis Shield/);
+    assert.match(text(done), /the draw has who went through/);
   });
 
   it('reads previous meetings from this fixture\'s side, whichever way round they were played', () => {

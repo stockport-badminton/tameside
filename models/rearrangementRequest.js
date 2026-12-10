@@ -88,7 +88,7 @@ async function clubsAndTeams() {
 }
 
 // This season's league fixtures, in the shape the page and utils/rearrangementEmail.propose
-// use. Lewis Shield fixtures are left out: Fixture.rearrangeById refuses them.
+// use. Lewis Shield ties included: each is also a league meeting, and moves like one.
 function seasonFixtures(where) {
   return sql`
     SELECT f.id::int AS id, to_char(f.date, 'YYYY-MM-DD') AS date,
@@ -102,7 +102,7 @@ function seasonFixtures(where) {
     JOIN team h ON h.id = f."homeTeam"
     JOIN team a ON a.id = f."awayTeam"
     LEFT JOIN division d ON d.id = h.division
-    WHERE f.date >= s."startDate" AND f.date <= s."endDate" AND f.lewis_round IS NULL
+    WHERE f.date >= s."startDate" AND f.date <= s."endDate"
       AND (${where})`;
 }
 
@@ -144,7 +144,6 @@ async function homeWeekdays(teamId) {
     SELECT extract(dow FROM f.date)::int AS dow, COUNT(*)::int AS n
     FROM fixture f JOIN season s ON s.name = ${seasonModel.current()}
     WHERE f."homeTeam" = ${teamId} AND f.date >= s."startDate" AND f.date <= s."endDate"
-      AND f.lewis_round IS NULL
       AND (f.status IS NULL OR f.status NOT IN ('rearranged', 'void'))
     GROUP BY 1 ORDER BY n DESC`;
 }

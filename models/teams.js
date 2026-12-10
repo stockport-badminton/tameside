@@ -1,5 +1,6 @@
 const { sql } = require('../utils/db_connect');
 const seasonModel = require('./season');
+const lewisBracket = require('../utils/lewisBracket');
 
 // POST
 
@@ -100,40 +101,9 @@ exports.getAllAndSelectedById = async function(teamId,divisionId,done){
  * Lewis Shield bracket — result entry + winner auto-progression.
  * ------------------------------------------------------------------ */
 
-// Pure bracket topology: where does the winner of `drawPos` advance to?
-// Layout (standard 16-slot single elim, P = prelimCount):
-//   prelims 1..P | R1 P+1..P+8 | QF P+9..P+12 | SF P+13..P+14 | Final P+15
-// Prelims feed R1 via the season's j-values (lewisPrelims): a prelim at drawPos
-// p (i = p-1) fills R1 drawPos floor(j/2)+P+1, home slot if j even else away
-// (mirrors fixtureGenModel.getLewisConstraints). Returns {targetDrawPos, side}
-// or null (final / no parent / off-bracket, e.g. a 3rd-place slot).
-exports.lewisAdvanceTarget = function (drawPos, prelimCount, jValues) {
-  drawPos = Number(drawPos);
-  prelimCount = Number(prelimCount) || 0;
-  jValues = jValues || [];
-  if (drawPos <= prelimCount) {
-    const j = jValues[drawPos - 1];
-    if (j === undefined) return null;
-    return { targetDrawPos: Math.floor(j / 2) + prelimCount + 1, side: (j % 2 === 0) ? 'home' : 'away' };
-  }
-  // Main draw: fixed sizes 8/4/2/1 regardless of prelimCount.
-  const rounds = [
-    { start: prelimCount + 1,  size: 8 }, // R1
-    { start: prelimCount + 9,  size: 4 }, // QF
-    { start: prelimCount + 13, size: 2 }, // SF
-    { start: prelimCount + 15, size: 1 }, // Final
-  ];
-  for (let r = 0; r < rounds.length; r++) {
-    const { start, size } = rounds[r];
-    const end = start + size - 1;
-    if (drawPos >= start && drawPos <= end) {
-      if (r === rounds.length - 1) return null; // final — winner is champion
-      const idx = drawPos - start;
-      return { targetDrawPos: (end + 1) + Math.floor(idx / 2), side: (idx % 2 === 0) ? 'home' : 'away' };
-    }
-  }
-  return null;
-};
+// Bracket topology (where the winner of a slot goes) lives in utils/lewisBracket.js, with
+// the rest of the pure bracket logic; re-exported here for its existing callers.
+exports.lewisAdvanceTarget = lewisBracket.advanceTarget;
 
 // Current-season prelim metadata: j-values and prelim count (from lewisPrelims).
 exports.getLewisMeta = async function (done) {
@@ -198,6 +168,80 @@ exports.saveLewisResult = async function (drawPos, homeScore, awayScore, prelimC
   }
   done(null, { winningTeam: winningTeam, advance: advance });
 };
+
+// This season's Lewis Shield fixtures, for matching to the draw (utils/lewisBracket.js).
+// A rearranged row is the superseded original, and rearrangement refuses Lewis ties anyway.
+// `db` lets the reconcile below read inside its own transaction.
+function lewisFixtures(db) {
+  return db`
+    SELECT f.id::int AS id, f."homeTeam", f."awayTeam", f.date, f.status, f.lewis_round AS round,
+           f."homeScore", f."awayScore", h.name AS "homeName", a.name AS "awayName"
+    FROM fixture f
+    JOIN season s ON f.date > s."startDate" AND f.date < s."endDate"
+    JOIN team h ON h.id = f."homeTeam"
+    JOIN team a ON a.id = f."awayTeam"
+    WHERE s.name = ${seasonModel.current()}
+      AND f.lewis_round IS NOT NULL
+      AND f.status <> 'rearranged'`;
+}
+exports.getLewisFixtures = () => lewisFixtures(sql);
+exports.getLewisFixturesIn = lewisFixtures;
+
+// Statuses a tie can be unflagged or re-flagged in: not yet played, not superseded.
+const OPEN = ['outstanding', 'rearranging'];
+
+/**
+ * Clear `lewis_round` on every Lewis fixture the draw has ruled out, and put it back on any
+ * cleared earlier that is possible again (a corrected result). Run after a result is saved
+ * on /admin/lewis. Each of those fixtures is also a real league meeting, so clearing the
+ * flag just makes it an ordinary league match: off the draw page, the handicap list and the
+ * "Lewis Shield" reminders, and counted in the tables.
+ *
+ * `lewis_unflagged` (migrations/lewis-unflagged.sql) remembers which round each cleared
+ * fixture had, because nothing else records which of a pair's two league meetings was the
+ * cup tie. Only unplayed fixtures are touched in either direction. One transaction.
+ * Returns { unflagged: [fixture], restored: [fixture] }.
+ */
+exports.reconcileLewisFlags = () => sql.begin(reconcileLewisFlagsIn);
+
+// The work, inside a transaction it is given: tools/rehearse-lewis-flags.js runs it inside
+// one it always rolls back.
+exports.reconcileLewisFlagsIn = reconcileLewisFlagsIn;
+async function reconcileLewisFlagsIn(tx) {
+  const [season] = await tx`SELECT "lewisPrelims" FROM season WHERE name = ${seasonModel.current()}`;
+  const jValues = (season && season.lewisPrelims)
+    ? season.lewisPrelims.split(',').map(Number).filter(n => !isNaN(n)) : [];
+  const bracket = await tx`SELECT "drawPos", "homeTeam", "awayTeam", "homeScore", "awayScore", "winningTeam" FROM lewis`;
+  const flagged = await lewisFixtures(tx);
+  // Fixtures cleared earlier, with the round they had, so a correction can find them again.
+  const cleared = await tx`
+    SELECT f.id::int AS id, f."homeTeam", f."awayTeam", f.date, f.status, u.lewis_round AS round,
+           f."homeScore", f."awayScore", h.name AS "homeName", a.name AS "awayName"
+    FROM lewis_unflagged u
+    JOIN fixture f ON f.id = u.fixture
+    JOIN team h ON h.id = f."homeTeam"
+    JOIN team a ON a.id = f."awayTeam"
+    WHERE f.lewis_round IS NULL`;
+
+  const { possible } = lewisBracket.analyse({
+    bracket, prelimCount: jValues.length, jValues, fixtures: [...flagged, ...cleared],
+  });
+  const open = f => OPEN.includes(f.status) && f.homeScore == null && f.awayScore == null;
+  const unflag = flagged.filter(f => open(f) && !possible.has(f.id));
+  const restore = cleared.filter(f => open(f) && possible.has(f.id));
+
+  for (const f of unflag) {
+    await tx`UPDATE fixture SET lewis_round = NULL WHERE id = ${f.id} AND lewis_round IS NOT NULL`;
+    await tx`
+      INSERT INTO lewis_unflagged (fixture, lewis_round) VALUES (${f.id}, ${f.round})
+      ON CONFLICT (fixture) DO UPDATE SET lewis_round = EXCLUDED.lewis_round, unflagged_at = now()`;
+  }
+  for (const f of restore) {
+    await tx`UPDATE fixture SET lewis_round = ${f.round} WHERE id = ${f.id} AND lewis_round IS NULL`;
+    await tx`DELETE FROM lewis_unflagged WHERE fixture = ${f.id}`;
+  }
+  return { unflagged: unflag, restored: restore };
+}
 
 // Superadmin admin UI helpers — explicit column handling so they don't depend
 // on the legacy updateById's sql(values, keys) shape.

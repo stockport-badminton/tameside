@@ -98,7 +98,8 @@
     <div class="ev-hero-inner">
       <div class="ev-meta">
         <span class="ev-badge <%= p.state === 'result' ? 'ev-badge--result' : '' %>"><%= STATE[p.state] %></span>
-        <% if (cup) { %><span>Lewis Shield</span><% } else if (f.divisionName) { %><span><%= f.divisionName %></span><% } %>
+        <% if (f.divisionName) { %><span><%= f.divisionName %></span><% } %>
+        <% if (cup) { %><span>Lewis Shield</span><% } %>
         <span><time datetime="<%= isoDay %>"><%= longDay %></time><% if (f.startTime) { %>, <%= f.startTime %><% } %></span>
         <% if (f.venueName) { %><span><%= f.venueName %></span><% } %>
       </div>

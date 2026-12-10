@@ -62,6 +62,7 @@
                               <% } %>
                             </div>
                           </div>
+                          <%- include('partials/lewis-tie.ejs', { tie: teams[fixCount + offset].tie }) %>
                         </div>
                       <% } %>
                       <div class="connector"></div>
@@ -110,6 +111,7 @@
                             <% } %>
                           </div>
                         </div>
+                        <%- include('partials/lewis-tie.ejs', { tie: teams[fixCount + offset].tie }) %>
                       </div>
                     <% } %>
                     <div class="connector"></div>
@@ -147,11 +149,6 @@
 
 <%- include('footer.ejs') %>
 
-<script>
-  // Store teams data for potential future use
-  const teamsData = <%- JSON.stringify(teams) %>;
-  console.log('Lewis Shield Teams:', teamsData);
-</script>
 
 </body>
 </html>

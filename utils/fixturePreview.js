@@ -3,8 +3,9 @@
 //
 // Ported from Stockport (6801d52) as backlog row 4, reworked for our card: a fixture is 8
 // men's, 2 ladies' and 8 mixed games (theirs is six of each), dates are formatted by hand
-// in UK time (utils/ukDate.js), and a Lewis Shield tie is described as a cup tie, with no
-// table places and no forecast (the rating does not model the handicap).
+// in UK time (utils/ukDate.js), and a Lewis Shield tie is described as the league match it
+// also is, with a line saying the cup tie is settled separately (total points plus a
+// handicap), so nothing here claims who went through.
 //
 // Two rules hold everywhere in here:
 //
@@ -236,10 +237,18 @@ function byCategory(games) {
   return out
 }
 
+// A Lewis Shield tie is also one of the pair's two league meetings: the games decide the
+// league result, and the cup goes to total points with the handicap added, which the
+// games alone don't tell us.
+const CUP_NOTE = {
+  upcoming: 'It is also a Lewis Shield tie, settled on total points with a handicap.',
+  played: 'It was also a Lewis Shield tie, settled on total points with a handicap: the draw has who went through.',
+}
+
 /** @param {Fixture} f @param {Game[]} games @param {ReturnType<typeof picker>} pick */
 function reportParagraphs(f, games, pick) {
   const h = Number(f.homeScore), a = Number(f.awayScore)
-  const div = f.lewisRound != null ? ' in the Lewis Shield' : f.divisionName ? ` in ${divisionPhrase(f.divisionName)}` : ''
+  const div = f.divisionName ? ` in ${divisionPhrase(f.divisionName)}` : ''
   const winner = h > a ? f.homeTeam : f.awayTeam, loser = h > a ? f.awayTeam : f.homeTeam
   const hi = Math.max(h, a), lo = Math.min(h, a)
   let first
@@ -258,6 +267,7 @@ function reportParagraphs(f, games, pick) {
     return `${c.home > c.away ? f.homeTeam : f.awayTeam} took the ${label[k]} ${Math.max(c.home, c.away)}–${Math.min(c.home, c.away)}`
   })
   if (lines.length) out.push(cap(lines.length > 1 ? `${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}` : lines[0]) + '.')
+  if (f.lewisRound != null) out.push(CUP_NOTE.played)
   return out
 }
 
@@ -305,15 +315,14 @@ function buildPreview({ fixture: f, forecast = null, context = null, standings =
     if (i < 0) return null
     return { place: i + 1, label: ordinal(i + 1), of: standings.length, played: standings[i].played, won: standings[i].gamesWon, lost: standings[i].gamesLost }
   }
-  const tablePlace = id => (state === 'upcoming' && !cup ? position(id) : null)
+  const tablePlace = id => (state === 'upcoming' ? position(id) : null)
   const home = { name: f.homeTeam, form: teamForm(f.homeTeamId, form), position: tablePlace(f.homeTeamId), profile: forecast?.home || null }
   const away = { name: f.awayTeam, form: teamForm(f.awayTeamId, form), position: tablePlace(f.awayTeamId), profile: forecast?.away || null }
 
-  // A Lewis Shield tie is between divisions: its competition, not the home side's division.
-  const div = cup ? 'Lewis Shield ' : f.divisionName ? `${f.divisionName} ` : ''
-  const inDiv = cup ? 'the Lewis Shield' : divisionPhrase(f.divisionName)
+  const div = f.divisionName ? `${f.divisionName} ` : ''
+  const inDiv = divisionPhrase(f.divisionName)
   /** @type {{ heading: string, paragraphs: string[] }[]} */ const sections = []
-  const fc = state === 'upcoming' && !cup ? forecast?.fixture || null : null
+  const fc = state === 'upcoming' ? forecast?.fixture || null : null
 
   if (state === 'result') {
     sections.push({ heading: 'Match report', paragraphs: reportParagraphs(f, games, pick) })
@@ -325,6 +334,7 @@ function buildPreview({ fixture: f, forecast = null, context = null, standings =
     const tables = [pos(home), pos(away)].filter(Boolean)
     if (tables.length === 2) intro.push(`Going in, ${tables[0]}, while ${tables[1]}.`)
     else if (tables.length === 1) intro.push(`Going in, ${tables[0]}.`)
+    if (cup) intro.push(CUP_NOTE.upcoming)
     sections.push({ heading: 'Match preview', paragraphs: intro })
   }
 
