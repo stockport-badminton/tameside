@@ -601,15 +601,9 @@ exports.fixture_detail_byDivision = function (req, res, next) {
           renderObject.user = req.user;
           renderObject.mayOpenScorecard = mayOpenScorecard(req);
         }
-        if (req.path.indexOf("fixtures") > -1) {
-          res.status(200);
-          res.send(result);
-        }
-        else{
-          res.status(200);
+        res.status(200);
         res.render("fixtures-results" + type, renderObject);
-        }
-        
+
       }
     });
   }
@@ -1772,7 +1766,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                                     subject: `Result published: ${zapObject.homeTeam} vs ${zapObject.awayTeam}`,
                                     text: `Thanks for sending your scorecard — ${zapObject.homeTeam} `
                                         + `${zapObject.homeScore}-${zapObject.awayScore} ${zapObject.awayTeam} `
-                                        + `is now on the site.\n\n${absoluteUrl('/fixtures')}`,
+                                        + `is now on the site.\n\n${absoluteUrl('/results/All')}`,
                                     to: enteredByEmail,
                                     bcc: true,
                                     replyTo: mailer.RESULTS_MAILBOX,
@@ -1793,7 +1787,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                                       // 404 for ten minutes. /resultImage renders per
                                       // request and always works.
                                       imageUrl: absoluteUrl(resultImagePath(zapObject)),
-                                      resultUrl: absoluteUrl('/fixtures'),
+                                      resultUrl: absoluteUrl('/results/All'),
                                     },
                                     customId: 'WebsiteUpdated',
                                   })

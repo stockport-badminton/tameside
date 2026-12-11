@@ -719,7 +719,15 @@ app.get('/fixture-players/*', access.memberThen('own club, or superadmin'), fixt
 app.post('/fixture/reminder', access.superadmin, fixture_controller.fixture_reminder_post);
 
 
-app.get('/fixtures/*', access.public, fixture_controller.fixture_detail_byDivision);
+// /fixtures used to answer the raw fixture rows as JSON — every line-up's player ids,
+// public — and nothing read it. The results page lists upcoming fixtures too, so
+// old links (the homepage's "All fixtures", the result-published email) go there.
+function redirectFixturesToResults(req, res) {
+  const rest = req.originalUrl.slice('/fixtures'.length);
+  res.redirect(301, '/results' + (rest === '' || rest.startsWith('?') ? '/All' + rest : rest));
+}
+app.get('/fixtures', access.public, redirectFixturesToResults);
+app.get('/fixtures/*', access.public, redirectFixturesToResults);
 app.get('/results/*', access.public, fixture_controller.fixture_detail_byDivision);
 app.get('/calendars/*', access.public, fixture_controller.fixture_calendars);
 app.get('/results-grid/*', access.public, fixture_controller.fixture_detail_byDivision);

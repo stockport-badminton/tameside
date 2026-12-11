@@ -425,8 +425,8 @@ indexable; everything public is both.**
 - **It replaced a 3,548-line copied per-bot blocklist that disallowed CCBot** (Common Crawl,
   a main AI training corpus). The AI crawlers are now named in the one `*` group on
   purpose. Don't bring a blocklist back: the bots that matter ignore it.
-- **The sitemap lists public HTML pages only.** Not `/teams`, `/clubs`, `/team/:id`,
-  `/player/:id` or `/fixtures/*` (they answer JSON), not player stats pages (a page per
+- **The sitemap lists public HTML pages only.** Not `/teams`, `/clubs`, `/team/:id`
+  or `/player/:id` (they answer JSON; `/fixtures/*` did too, and now 301s to `/results/*`), not player stats pages (a page per
   named person isn't something to push at crawlers), not past seasons' events (they 404).
   `Fixture.getForSitemap` uses the event page's own inner joins, so a listed event renders.
 - **`eventPath()` (`utils/siteUrl.js`) is the one builder of `/event/…` URLs**: homepage
