@@ -84,7 +84,6 @@
             <% } %>
             <% if (typeof superadmin !== 'undefined' && superadmin) { %>
               <th><%- icon('calendar-days') %> Rearrange</th>
-              <th><%- icon('pen-to-square') %> Action</th>
             <% } %>
           </tr>
         </thead>
@@ -249,20 +248,6 @@
                     </a>
                   <% } %>
                 </td>
-                
-                <% if (user._json["https://my-app.example.com/club"] == 'All' || user._json["https://my-app.example.com/club"] == row['homeClubName']){ %>
-                  <td>
-                    <a href="/fixtures/edit/<%= row['id'] %>" class="btn-modern-primary btn-sm">
-                      <%- icon('pen') %> Enter
-                    </a>
-                  </td> 
-                <% } else { %>
-                  <td>
-                    <a href="/fixtures/edit/<%= row['id'] %>" class="btn-modern-secondary btn-sm">
-                      <%- icon('check') %> Confirm
-                    </a>
-                  </td> 
-                <% } %>
               <% } %>
             </tr>
           <% }) %>
