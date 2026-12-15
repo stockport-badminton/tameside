@@ -105,6 +105,21 @@ function divisionTablePath(name, season) {
   return '/tables/' + divisionSlug(name) + (season ? '/' + encodeURIComponent(season) : '');
 }
 
+// /results/Division 1 and /results/Division-1 are the same page, and both used to answer
+// 200 with themselves as canonical, i.e. two copies to a search engine. The nav linked the
+// spaced form until Dec 2026 and old links keep it alive, so it 301s here instead. Only the
+// division segment is hyphenated: later segments (club-Syddal Park) keep their spaces,
+// which the results filters read back as names. Returns the target, or null to carry on.
+function hyphenatedDivisionPath(originalUrl) {
+  const m = /^\/(results|tables)\/([^/?#]+)(.*)$/.exec(originalUrl || '');
+  if (!m) return null;
+  let division;
+  try { division = decodeURIComponent(m[2]); } catch (e) { return null; }
+  if (!/ /.test(division)) return null;
+  return '/' + m[1] + '/' + divisionSlug(division) + m[3];
+}
+
 module.exports = {
-  siteUrl, absoluteUrl, canonicalFor, eventPath, divisionSlug, divisionResultsPath, divisionTablePath, DEFAULT_SITE_URL,
+  siteUrl, absoluteUrl, canonicalFor, eventPath, divisionSlug, divisionResultsPath, divisionTablePath,
+  hyphenatedDivisionPath, DEFAULT_SITE_URL,
 };

@@ -728,7 +728,13 @@ function redirectFixturesToResults(req, res) {
 }
 app.get('/fixtures', access.public, redirectFixturesToResults);
 app.get('/fixtures/*', access.public, redirectFixturesToResults);
-app.get('/results/*', access.public, fixture_controller.fixture_detail_byDivision);
+// The spaced spelling of a division 301s to the hyphenated one (utils/siteUrl.js).
+function redirectSpacedDivision(req, res, next) {
+  const target = siteUrlHelpers.hyphenatedDivisionPath(req.originalUrl);
+  if (target) return res.redirect(301, target);
+  next();
+}
+app.get('/results/*', access.public, redirectSpacedDivision, fixture_controller.fixture_detail_byDivision);
 app.get('/calendars/*', access.public, fixture_controller.fixture_calendars);
 app.get('/results-grid/*', access.public, fixture_controller.fixture_detail_byDivision);
 
@@ -737,8 +743,8 @@ app.get('/tables/All', access.public, league_controller.all_league_tables);
 app.get('/tables/All/:season', access.public, league_controller.all_league_tables);
 
 /* GET request for list of all League items. */
-app.get('/tables/:division', access.public, league_controller.league_table);
-app.get('/tables/:division/:season', access.public, league_controller.league_table);
+app.get('/tables/:division', access.public, redirectSpacedDivision, league_controller.league_table);
+app.get('/tables/:division/:season', access.public, redirectSpacedDivision, league_controller.league_table);
 
 // /team/:id (raw SELECT * of one team, nothing called it) deleted Nov 2026, as Stockport's 239e5e3.
 

@@ -143,3 +143,30 @@ describe('the scorecard email links', () => {
     assert.match(src, /require\('\.\.\/utils\/siteUrl'\)/);
   });
 });
+
+// /results/Division 1 and /results/Division-1 were two pages to a search engine, each its
+// own canonical (PostHog, Nov-Dec 2026: 347 views on the spaced one, 37 on the other).
+describe('hyphenatedDivisionPath', () => {
+  const { hyphenatedDivisionPath } = require('../utils/siteUrl');
+
+  it('hyphenates a spaced division, keeping season, later segments and query', () => {
+    assert.strictEqual(hyphenatedDivisionPath('/results/Division%201'), '/results/Division-1');
+    assert.strictEqual(hyphenatedDivisionPath('/results/Division 2'), '/results/Division-2');
+    assert.strictEqual(hyphenatedDivisionPath('/tables/Division%201/20252026'), '/tables/Division-1/20252026');
+    assert.strictEqual(
+      hyphenatedDivisionPath('/results/Division%201/club-Syddal%20Park?x=1'),
+      '/results/Division-1/club-Syddal%20Park?x=1');
+  });
+
+  it('leaves the canonical form, All, other routes and bad encodings alone', () => {
+    for (const url of ['/results/Division-1', '/results/All', '/tables/All/20252026',
+      '/results/Division-1/club-Syddal%20Park', '/event/1/x%20y', '/results/%E0%A4%A', '/results/']) {
+      assert.strictEqual(hyphenatedDivisionPath(url), null, url);
+    }
+  });
+
+  it('the nav links the hyphenated form', () => {
+    const nav = fs.readFileSync(path.join(__dirname, '..', 'views', 'nav.ejs'), 'utf8');
+    assert.doesNotMatch(nav, /href="\/(results|tables)\/[^"\/]* [^"]*"/);
+  });
+});
