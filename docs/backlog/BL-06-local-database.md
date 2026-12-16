@@ -77,7 +77,15 @@ site on the copy; `npm run dev` is unchanged.
 - `tools/run-migration.js` needed no change; it already honours `LOCAL_DATABASE_URL` and
   prints its target. Run it with `node -r ./utils/localEnv`.
 
-**Left for the break:** task 4 (the site in the compose file), 5 and 6.
+**Task 4 done, 16 Dec 2026.** `tools/local-db.sh site` builds the unchanged `Dockerfile` and
+runs it beside the database (compose service `site`, profile `site`, so `up` still starts
+only the database) on `127.0.0.1:8081`. It is configured by the same preload as
+`dev:local`, with `local.env` and `.env` mounted read-only rather than built in, and
+`LOCAL_DATABASE_URL` pointing at `db:5432`. Checked: the public pages, `/admin` and
+`/manage-players` as the mock superadmin, an event page, and the table and fixtures cards,
+which came out in Poppins and Inter (`fontsResolve()` ok in the container; ffmpeg 5.1).
+
+**Left for the break:** tasks 5 and 6.
 
 ## Spike, 26 Nov 2026 (schema only, no rows)
 

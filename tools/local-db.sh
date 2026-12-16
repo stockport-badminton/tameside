@@ -6,7 +6,8 @@
 #   tools/local-db.sh status    what is in it
 #   tools/local-db.sh psql      a shell on it (or a one-shot: psql -c '...')
 #   tools/local-db.sh url       the LOCAL_DATABASE_URL that points the app at it
-#   tools/local-db.sh down      stop, keep the data
+#   tools/local-db.sh site      the site in Docker beside it, from the production Dockerfile
+#   tools/local-db.sh down      stop (the site too), keep the data
 #   tools/local-db.sh nuke      stop and delete the data
 #
 # WHY: everything that runs locally runs against production: `npm run dev`, every
@@ -26,7 +27,7 @@ DB_USER=tbl
 DB_NAME=tbl
 PORT=5434
 # Not a secret, and deliberately not production's DB_ENCODE: this copy must not be able to
-# decrypt production data, nor production this. dev.env's DB_ENCODE should equal it.
+# decrypt production data, nor production this. local.env's DB_ENCODE equals it.
 LOCAL_KEY="${LOCAL_DB_KEY:-local-dev-not-a-secret}"
 
 # Their rows hold mail, sessions, push subscriptions, contact-form submissions and the login
@@ -56,7 +57,7 @@ on_exit() {
     echo >&2
     echo "✗ load did not finish: deleting the local database and its volume, so no" >&2
     echo "  unscrubbed data is left. Fix the cause, then: tools/local-db.sh up && tools/local-db.sh load" >&2
-    $COMPOSE down -v >/dev/null 2>&1 || true
+    $COMPOSE --profile site down -v >/dev/null 2>&1 || true
   fi
 }
 trap on_exit EXIT
@@ -147,7 +148,20 @@ case "${1:-}" in
            fi ;;
   url)     echo "postgresql://$DB_USER:$DB_USER@127.0.0.1:$PORT/$DB_NAME" ;;
   key)     echo "$LOCAL_KEY" ;;
-  down)    $COMPOSE down ;;
-  nuke)    $COMPOSE down -v; echo "container and data removed" ;;
-  *)       sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  # Builds every time: a stale image is the thing this is for catching. Cached layers make
+  # a source-only rebuild quick.
+  # .env is bind-mounted (the preload copies the keys local.env inherits); a missing file
+  # would make Docker create an empty DIRECTORY there instead.
+  site)    [ -f .env ] || { echo ".env not found: the site container reads Mailjet etc. from it" >&2; exit 1; }
+           $COMPOSE up -d db
+           wait_healthy
+           $COMPOSE --profile site up -d --build site
+           for _ in $(seq 1 60); do
+             curl -fso /dev/null http://127.0.0.1:8081/health && { echo "site up on http://localhost:8081"; exit 0; }
+             sleep 1
+           done
+           echo "the site did not answer /health; docker logs tbl-local-site" >&2; exit 1 ;;
+  down)    $COMPOSE --profile site down ;;
+  nuke)    $COMPOSE --profile site down -v; echo "container and data removed" ;;
+  *)       sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

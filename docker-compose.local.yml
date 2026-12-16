@@ -5,6 +5,7 @@
 #   tools/local-db.sh load    copy production in, then scrub contact details (rebuilds)
 #   tools/local-db.sh down    stop, keep the data
 #   tools/local-db.sh nuke    stop and delete the data
+#   tools/local-db.sh site    the site, built from the production Dockerfile, on :8081
 #
 # Port 5434: Stockport's local database (~/league-site) has 5433, and the two should be
 # able to run side by side. Not 5432 either, so a URL that drifts back to a default fails
@@ -26,6 +27,36 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # The production image against the local copy (BL-06 task 4): it catches what only
+  # shows in the container (the card fonts, ffmpeg, sharp's linux binaries). Under a
+  # profile, so `up` still starts only the database; `tools/local-db.sh site` builds and
+  # starts this. The Dockerfile is unchanged: NODE_ENV here overrides its ENV line.
+  #
+  # Configured exactly as `npm run dev:local`, by the same preload (utils/localEnv.js),
+  # so the blocking rules live in one place. Both files are mounted read-only at run time,
+  # never copied into the image (.dockerignore excludes *.env); the preload blanks every
+  # .env key that local.env doesn't inherit before the app reads any of them.
+  site:
+    profiles: [site]
+    build: .
+    image: tbl-local-site
+    container_name: tbl-local-site
+    command: ["node", "-r", "./utils/localEnv.js", "server.js"]
+    environment:
+      NODE_ENV: development
+      PORT: "8080"
+      # The compose network's name for the database, not 127.0.0.1:5434.
+      LOCAL_DATABASE_URL: postgresql://tbl:tbl@db:5432/tbl
+      SITE_URL: http://localhost:8081
+    volumes:
+      - ./local.env:/usr/src/app/local.env:ro
+      - ./.env:/usr/src/app/.env:ro
+    ports:
+      - "127.0.0.1:8081:8080"   # this machine only; 8080 stays free for npm run dev
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   tbl-local-pgdata:

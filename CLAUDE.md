@@ -23,6 +23,7 @@ npm run test:e2e    # Playwright — the scorecard wizard and the roster editor 
 ```bash
 tools/local-db.sh up && tools/local-db.sh load   # a scrubbed local copy of production (BL-06)
 npm run dev:local                                 # the site on it, as a dev-mode superadmin
+tools/local-db.sh site                            # or the production image on it, :8081
 node -r ./utils/localEnv tools/run-migration.js <file.sql> --commit   # a migration, locally first
 ```
 
@@ -33,6 +34,12 @@ that, `.env` would quietly supply the production database password, S3 and Auth0
 anything added later. Inherited: Mailjet, Contentful, Maps, reCAPTCHA, the VAPID public key.
 Auth0 is dummy values: the dev-mode mock is the login, and every Management API call fails
 instead of reaching the shared tenant. The shell still wins (`DEV_ROLE=admin npm run dev:local`).
+
+**`tools/local-db.sh site` is the production `Dockerfile` against the copy** (the `site`
+service in `docker-compose.local.yml`, profile `site`, on `127.0.0.1:8081`), configured by
+the same preload with `local.env` and `.env` mounted read-only, never built in. It rebuilds
+every time (~45s cached). Use it for what only the container has: the card fonts, ffmpeg,
+sharp's linux binaries. `down` stops it with the database.
 
 **Outside production, `utils/mailer.js` sends only to the results mailbox and its
 `+aliases`** (`LOCAL_RECIPIENT`); any other recipient, Bcc and forwards included, is refused
