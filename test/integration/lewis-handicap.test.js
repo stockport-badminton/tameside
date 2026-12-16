@@ -91,7 +91,7 @@ describe('the secretary pages', () => {
     const writes = stub()
     const res = await request(app).post('/lewis-shield/handicaps/6032').type('form').send({ to: 'away', points: '70' })
     assert.strictEqual(res.status, 303)
-    assert.deepStrictEqual(writes, [['set', 6032, 30, 70, 'dev@local.test']])
+    assert.deepStrictEqual(writes, [['set', 6032, 30, 70, 'tameside.badders.results+devuser@gmail.com']])
   }))
 
   it('scratch and clear', asUser(SECRETARY, async () => {
@@ -99,7 +99,7 @@ describe('the secretary pages', () => {
     await request(app).post('/lewis-shield/handicaps/6032').type('form').send({ to: 'scratch', points: '40' })
     await request(app).post('/lewis-shield/handicaps/6032').type('form').send({ to: 'home', points: '0' })
     await request(app).post('/lewis-shield/handicaps/6032').type('form').send({ to: 'clear' })
-    assert.deepStrictEqual(writes, [['set', 6032, null, 0, 'dev@local.test'], ['set', 6032, null, 0, 'dev@local.test'], ['clear', 6032]])
+    assert.deepStrictEqual(writes, [['set', 6032, null, 0, 'tameside.badders.results+devuser@gmail.com'], ['set', 6032, null, 0, 'tameside.badders.results+devuser@gmail.com'], ['clear', 6032]])
   }))
 
   for (const body of [{ to: 'away', points: '-5' }, { to: 'away', points: '12.5' }, { to: 'away', points: '401' }, { to: 'neither', points: '5' }]) {

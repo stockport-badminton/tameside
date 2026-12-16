@@ -53,6 +53,7 @@
     "test:e2e": "playwright test",
     "build:email": "node tools/build-emails.js",
     "build:email:check": "node tools/build-emails.js --check",
-    "preview:email": "node tools/preview-emails.js"
+    "preview:email": "node tools/preview-emails.js",
+    "dev:local": "npm run build:css && nodemon --exec \"node -r ./utils/localEnv.js\" server.js"
   }
 }

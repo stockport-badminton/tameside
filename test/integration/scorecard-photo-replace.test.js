@@ -34,7 +34,7 @@ function asUser({ role } = {}, fn) {
 const SUPERADMIN = { role: 'superadmin' };
 const MEMBER = { role: 'none' };
 // middleware/devMode.js's mock profile.
-const ME = 'dev@local.test';
+const ME = 'tameside.badders.results+devuser@gmail.com';
 
 const BUCKET = `https://${process.env.S3_BUCKET_NAME}.s3.eu-west-1.amazonaws.com`;
 const NEW_URL = `${BUCKET}/tameside-scorecard-2176-1761818400000-photo.jpg`;
@@ -99,7 +99,7 @@ describe('POST /add-scorecard-photo/:id', () => {
 
   // The legitimate member path: the list on /email-scorecard offers exactly these rows.
   it('a member fills the empty photo on their own scorecard, and the results mailbox hears', asUser(MEMBER, async () => {
-    const { writes, sent } = harness(row({ email: '  DEV@local.test ' }));
+    const { writes, sent } = harness(row({ email: '  Tameside.Badders.Results+DevUser@gmail.com ' }));
     const res = await post(2176, NEW_URL);
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(writes, [['2176', NEW_URL]]);

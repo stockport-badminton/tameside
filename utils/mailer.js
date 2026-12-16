@@ -55,6 +55,27 @@ function renderTemplate(name, data) {
   });
 }
 
+// OUTSIDE PRODUCTION, MAIL GOES ONLY TO THE RESULTS MAILBOX (BL-06 task 3). Locally every
+// address in the scrubbed database is a plus-alias of it (tameside.badders.results+…@), so
+// local mail lands in one inbox and says who it was for. What that can't cover is an address
+// that never came from the database: one typed into a form, or a plain `npm run dev`
+// against production, where every address is real. So any other recipient is refused here,
+// the one place every send passes through, and the error names it.
+//
+// On unless NODE_ENV is 'production' (the Dockerfile sets it) or 'test' (the suite stubs
+// the client and asserts on made-up addresses). Unset counts as local, deliberately.
+const LOCAL_RECIPIENT = /^tameside\.badders\.results(\+[^@\s]*)?@gmail\.com$/i;
+const mailIsLocal = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+
+function assertLocalRecipients(what, lists) {
+  if (!mailIsLocal()) return;
+  const refused = lists.flat().map(r => r.Email).filter(e => !LOCAL_RECIPIENT.test(String(e || '').trim()));
+  if (refused.length) {
+    throw new Error(`${what} refused outside production: ${refused.join(', ')} is not the results ` +
+      'mailbox or a tameside.badders.results+…@gmail.com alias (utils/mailer.js)');
+  }
+}
+
 const asRecipients = (value) => (Array.isArray(value) ? value : [value])
   .filter(Boolean)
   .map(v => (typeof v === 'string' ? { Email: v } : v));
@@ -99,6 +120,9 @@ async function send({ template, data, subject, text, to, bcc, replyTo, customId,
   const recipients = asRecipients(to);
   if (!recipients.length) throw new Error(`send(${template}) has no recipients`);
 
+  const bccList = bcc === true ? asRecipients(RESULTS_MAILBOX) : asRecipients(bcc);
+  assertLocalRecipients(`send(${template})`, [recipients, bccList]);
+
   const html = await renderTemplate(template, data);
 
   const message = {
@@ -109,7 +133,6 @@ async function send({ template, data, subject, text, to, bcc, replyTo, customId,
     HTMLPart: html,
   };
   if (replyTo) message.ReplyTo = asRecipients(replyTo)[0];
-  const bccList = bcc === true ? asRecipients(RESULTS_MAILBOX) : asRecipients(bcc);
   if (bccList.length) message.Bcc = bccList;
   if (customId) message.CustomID = customId;
   if (eventPayload) message.EventPayload = String(eventPayload);
@@ -179,6 +202,7 @@ async function forward({ fromName, subject, html, text, to, bcc, replyTo, header
   const toList = asRecipients(to);
   if (!toList.length) throw new Error('forward() has no To');
   const bccList = asRecipients(bcc);
+  assertLocalRecipients('forward()', [toList, bccList]);
 
   const files = (attachments || []).filter(f => !f.contentId);
   const inline = (attachments || []).filter(f => f.contentId);
@@ -233,4 +257,5 @@ module.exports = {
   client: mailjet,
   FROM,
   RESULTS_MAILBOX,
+  LOCAL_RECIPIENT,
 };

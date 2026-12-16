@@ -56,8 +56,10 @@ module.exports = function devMode(req, res, next) {
       // The shape passport-auth0 really produces. This mock used to set a bare `email`,
       // which no real profile has — so code reading req.user.email worked locally and
       // read undefined in production. Read the address through authz.userEmail().
-      emails: [{ value: 'dev@local.test' }],
-      _json: authz.applyRoleClaims({ email: 'dev@local.test' }, authRow),
+      // A results-mailbox alias, because outside production utils/mailer.js sends to
+      // nothing else: mail "to whoever submitted it" then arrives, labelled devuser.
+      emails: [{ value: 'tameside.badders.results+devuser@gmail.com' }],
+      _json: authz.applyRoleClaims({ email: 'tameside.badders.results+devuser@gmail.com' }, authRow),
     }, linkRow);
   }
   next();

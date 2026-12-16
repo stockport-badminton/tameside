@@ -22,9 +22,25 @@ npm run test:e2e    # Playwright — the scorecard wizard and the roster editor 
 
 ```bash
 tools/local-db.sh up && tools/local-db.sh load   # a scrubbed local copy of production (BL-06)
-LOCAL_DATABASE_URL=$(tools/local-db.sh url) DB_ENCODE=$(tools/local-db.sh key) \
-  DEV_MODE=true NODE_ENV=development npm run dev   # the site on it instead of production
+npm run dev:local                                 # the site on it, as a dev-mode superadmin
+node -r ./utils/localEnv tools/run-migration.js <file.sql> --commit   # a migration, locally first
 ```
+
+**`npm run dev:local` reads `local.env` (committed, no secrets) through the preload
+`utils/localEnv.js`, which blanks every `.env` key that `local.env` doesn't list in
+`LOCAL_ENV_INHERIT`.** dotenv is loaded from twenty-odd files and never overrides, so without
+that, `.env` would quietly supply the production database password, S3 and Auth0 secrets and
+anything added later. Inherited: Mailjet, Contentful, Maps, reCAPTCHA, the VAPID public key.
+Auth0 is dummy values: the dev-mode mock is the login, and every Management API call fails
+instead of reaching the shared tenant. The shell still wins (`DEV_ROLE=admin npm run dev:local`).
+
+**Outside production, `utils/mailer.js` sends only to the results mailbox and its
+`+aliases`** (`LOCAL_RECIPIENT`); any other recipient, Bcc and forwards included, is refused
+with the address named. Off under `NODE_ENV=production` and `test`; an unset `NODE_ENV`
+counts as local, so a plain `npm run dev` against production can't mail real people either.
+The scrubbed copy's addresses are all aliases and the dev-mode mock logs in as
+`+devuser`, so local mail arrives in the results inbox saying who it was for.
+`test/local-mail-guard.test.js`.
 
 **A local database exists, opt in** (BL-06, Nov 2026). `utils/db_connect.js` honours
 `LOCAL_DATABASE_URL` only when `NODE_ENV !== 'production'`; unset, everything still talks to

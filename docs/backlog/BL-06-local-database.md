@@ -59,8 +59,25 @@ Where it differs from the plan below:
   function ends the script under `set -e`, and it left an unscrubbed copy behind (found and
   deleted at once). It is an EXIT trap now, and was tested by forcing a failure.
 
-**Left for the break:** task 3 (`dev.env`, and making the local copy the default for
-`npm run dev`), task 4 (the site in the compose file), 5 and 6.
+**Task 3 done, 16 Dec 2026**, differently from the plan below. `npm run dev:local` runs the
+site on the copy; `npm run dev` is unchanged.
+
+- **`local.env` is committed, not a gitignored `dev.env`**: it holds no secret. What it
+  needs from `.env` (Mailjet, Contentful, Maps, reCAPTCHA, the VAPID public key) is named in
+  `LOCAL_ENV_INHERIT` and copied by the preload `utils/localEnv.js`, which **blanks every
+  other `.env` key**. A plain env file would not do: dotenv never overrides, so `.env` would
+  fill in whatever it left out, including the production database password.
+- **Mailjet stays in**, since task 2 made every address a results-mailbox alias, and a
+  mailer guard covers what the scrub can't: outside production, any recipient that isn't
+  the mailbox or an alias is refused (`utils/mailer.js`, `LOCAL_RECIPIENT`). That is a
+  typed-in address, or a plain `npm run dev` against production. The dev-mode mock's
+  address is `+devuser`.
+- **No Auth0**: dummy values, because the dev-mode mock is the login and a Management API
+  call would otherwise reach the shared tenant's real users (the login cull mails them).
+- `tools/run-migration.js` needed no change; it already honours `LOCAL_DATABASE_URL` and
+  prints its target. Run it with `node -r ./utils/localEnv`.
+
+**Left for the break:** task 4 (the site in the compose file), 5 and 6.
 
 ## Spike, 26 Nov 2026 (schema only, no rows)
 
