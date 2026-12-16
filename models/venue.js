@@ -4,13 +4,18 @@ const { sql, withRetry } = require('../utils/db_connect');
 
 
 // GET
+// Every venue, by name, for the admin club and team forms' dropdowns. It used to answer
+// `result.insertId`, which a SELECT doesn't have, so both dropdowns were always empty, and
+// a club saved from that form posted venue '' into an integer column.
 exports.getAll = async function(done){
-  let result = await sql`SELECT * FROM venue`.catch(err => {
-        return done(err)
-    })
-    done(null,result.insertId);
-
+  let result;
+  try {
+    result = await sql`SELECT * FROM venue ORDER BY name`;
+  } catch (err) {
+    return done(err);
   }
+  done(null, result);
+};
 
 // /info/clubs. Retried on a dead connection — see withRetry in utils/db_connect.js.
 /**

@@ -170,14 +170,31 @@ const promisify = fn => (...args) => new Promise((resolve, reject) =>
 const { isSuperAdmin } = require('../utils/authz');
 
 const getAllClubsP = promisify(Club.getAll);
-const getClubByIdP = promisify(Club.getById);
-const createClubP = promisify(Club.create);
-const updateClubP = promisify(Club.updateById);
-const getAllVenuesP = promisify(Venue.getAll);
+const getClubByIdP = promisify((id, done) => Club.getById(id, done));
+const getAllVenuesP = promisify(done => Venue.getAll(done));
 
 function adminRenderOpts(title, extra) {
   return Object.assign({ static_path: '/static', title, pageDescription: title }, extra);
 }
+
+// The club form's fields, as Stockport's buildClubObj: text trimmed with '' as null,
+// numbers parsed with anything else as null. Only Club.ADMIN_FIELDS are ever written.
+const CLUB_TEXT = ['clubNight', 'clubNightText', 'clubWebsite', 'facebook', 'instagram', 'twitter'];
+const CLUB_INT = ['venue', 'matchVenue', 'clubNightCourts'];
+function clubFieldsFromBody(body) {
+  body = body || {};
+  const out = { name: String(body.name || '').trim() };
+  CLUB_TEXT.forEach(function (k) {
+    const v = String(body[k] == null ? '' : body[k]).trim();
+    out[k] = v === '' ? null : v;
+  });
+  CLUB_INT.forEach(function (k) {
+    const n = /^\d+$/.test(String(body[k] || '').trim()) ? parseInt(body[k], 10) : NaN;
+    out[k] = isNaN(n) ? null : n;
+  });
+  return out;
+}
+exports._clubFieldsFromBody = clubFieldsFromBody;
 
 exports.admin_club_list = async function(req, res, next) {
   if (!isSuperAdmin(req)) return res.status(403).send('Forbidden');
@@ -198,7 +215,9 @@ exports.admin_club_createForm = async function(req, res, next) {
 exports.admin_club_create = async function(req, res, next) {
   if (!isSuperAdmin(req)) return res.status(403).send('Forbidden');
   try {
-    await createClubP(req.body.name, req.body.venue);
+    const fields = clubFieldsFromBody(req.body);
+    if (!fields.name) return res.status(400).send('Club name is required');
+    await Club.createFull(fields);
     res.redirect('/admin/clubs');
   } catch (err) { next(err); }
 };
@@ -216,7 +235,9 @@ exports.admin_club_editForm = async function(req, res, next) {
 exports.admin_club_update = async function(req, res, next) {
   if (!isSuperAdmin(req)) return res.status(403).send('Forbidden');
   try {
-    await updateClubP(req.body.name, req.body.venue, req.params.id);
+    const fields = clubFieldsFromBody(req.body);
+    if (!fields.name) return res.status(400).send('Club name is required');
+    await Club.updateFull(fields, req.params.id);
     res.redirect('/admin/clubs');
   } catch (err) { next(err); }
 };

@@ -8,20 +8,54 @@
 <div class="container my-4">
   <h1 class="mb-3"><%- icon('users') %> <%= _club ? 'Edit Club' : 'Add Club' %></h1>
 
-  <form method="POST" action="<%= _action %>" class="col-12 col-md-6">
+  <form method="POST" action="<%= _action %>" class="col-12 col-md-8 col-lg-6">
     <div class="mb-3">
       <label class="form-label" for="name">Club name</label>
       <input class="form-control" id="name" name="name" required value="<%= _club ? _club.name : '' %>">
     </div>
+<% function venueSelect(field, label) { var cur = _club ? _club[field] : null; %>
     <div class="mb-3">
-      <label class="form-label" for="venue">Home venue</label>
-      <select class="form-select" id="venue" name="venue">
+      <label class="form-label" for="<%= field %>"><%= label %></label>
+      <select class="form-select" id="<%= field %>" name="<%= field %>">
         <option value="">— none —</option>
         <% _venues.forEach(function(v) { %>
-        <option value="<%= v.id %>" <%= (_club && String(_club.venue) === String(v.id)) ? 'selected' : '' %>><%= v.name %></option>
+        <option value="<%= v.id %>" <%= (cur != null && String(cur) === String(v.id)) ? 'selected' : '' %>><%= v.name %></option>
         <% }); %>
       </select>
     </div>
+    <% } %>
+    <% function textField(field, label, help, type) { var cur = _club && _club[field] != null ? _club[field] : ''; %>
+    <div class="mb-3">
+      <label class="form-label" for="<%= field %>"><%= label %></label>
+      <input class="form-control" type="<%= type || 'text' %>" id="<%= field %>" name="<%= field %>" value="<%= cur %>"<% if (help) { %> aria-describedby="<%= field %>Help"<% } %>>
+      <% if (help) { %><div id="<%= field %>Help" class="form-text"><%= help %></div><% } %>
+    </div>
+    <% } %>
+    <% venueSelect('venue', 'Club night venue'); %>
+    <% venueSelect('matchVenue', 'Match venue'); %>
+
+    <h2 class="h5 mt-4">Club night</h2>
+    <% textField('clubNightText', 'Club night', 'Shown on /info/clubs and the club page, e.g. "Thursday 8pm - 10pm". Search engines read the day and times from this.'); %>
+    <% var _days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; var _night = _club && _club.clubNight ? _club.clubNight : ''; %>
+    <div class="mb-3">
+      <label class="form-label" for="clubNight">Club night day</label>
+      <select class="form-select" id="clubNight" name="clubNight" aria-describedby="clubNightHelp">
+        <option value="">— none —</option>
+        <% _days.forEach(function(d) { %>
+        <option value="<%= d %>" <%= _night === d ? 'selected' : '' %>><%= d %></option>
+        <% }); %>
+        <% if (_night && _days.indexOf(_night) === -1) { %><option value="<%= _night %>" selected><%= _night %></option><% } %>
+      </select>
+      <div id="clubNightHelp" class="form-text">Should be the same day as the text above.</div>
+    </div>
+    <% textField('clubNightCourts', 'Courts', null, 'number'); %>
+
+    <h2 class="h5 mt-4">Links</h2>
+    <% textField('clubWebsite', 'Website', 'Full address, starting https://'); %>
+    <% textField('facebook', 'Facebook'); %>
+    <% textField('instagram', 'Instagram handle', 'Used to mention the club in result posts.'); %>
+    <% textField('twitter', 'X / Twitter'); %>
+
     <button type="submit" class="btn btn-primary">Save</button>
     <a class="btn btn-link" href="/admin/clubs">Cancel</a>
   </form>

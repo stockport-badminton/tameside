@@ -24,7 +24,7 @@ describe('retired club API routes', () => {
     ['get', '/club/1/update'],
   ]) {
     it(`${method.toUpperCase()} ${url} is a 404 and writes nothing`, async () => {
-      const update = mock.method(Club, 'updateById', (...args) => args.at(-1)(null, []));
+      const update = mock.method(Club, 'updateFull', async () => {});
       const res = await request(app)[method](url)
         .set('Authorization', 'Bearer any.token.here')
         .send({ name: 'Renamed', venue: 1 });

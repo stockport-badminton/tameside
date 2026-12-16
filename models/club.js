@@ -202,15 +202,24 @@ exports.getById = async function(clubId,done){
 }
 
 
-// PATCH
-exports.updateById = async function(name, venue, clubId,done){
-  let result = await sql`UPDATE club SET name = ${name}, venue = ${venue} WHERE id = ${clubId}`.catch(err => {
-    return done(err) ;
-  })
-  done(null,result);
-}
+// The columns /admin/clubs edits. Fixed here rather than taken from the form's keys, so a
+// hand-made POST can't write matchSec, clubSec, contactUs or anything else. Values arrive
+// already normalised by club_controller's clubFieldsFromBody ('' is null).
+const ADMIN_FIELDS = ['name', 'venue', 'matchVenue', 'clubNight', 'clubNightText',
+  'clubNightCourts', 'clubWebsite', 'facebook', 'instagram', 'twitter'];
+exports.ADMIN_FIELDS = ADMIN_FIELDS;
 
+exports.createFull = async function(fields) {
+  const row = {};
+  ADMIN_FIELDS.forEach(function (k) { if (k in fields) row[k] = fields[k]; });
+  await sql`INSERT INTO club ${sql(row)}`;
+};
 
+exports.updateFull = async function(fields, clubId) {
+  const row = {};
+  ADMIN_FIELDS.forEach(function (k) { if (k in fields) row[k] = fields[k]; });
+  await sql`UPDATE club SET ${sql(row)} WHERE id = ${clubId}`;
+};
 
 /**
  * Clubs that have told us an Instagram handle, for the mentions in a social caption.
