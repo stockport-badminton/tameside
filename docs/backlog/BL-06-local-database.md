@@ -85,7 +85,14 @@ only the database) on `127.0.0.1:8081`. It is configured by the same preload as
 `/manage-players` as the mock superadmin, an event page, and the table and fixtures cards,
 which came out in Poppins and Inter (`fontsResolve()` ok in the container; ffmpeg 5.1).
 
-**Left for the break:** tasks 5 and 6.
+**Task 5 done, 16 Dec 2026.** Playwright's `webServer` runs `node -r ./utils/localEnv.js
+server.js` after `tools/local-db.sh up`, and never reuses a server already on its port (it
+could be one on production). Before switching, 72 of 72 passed against production; after,
+72 of 72 on the copy, and again with `CSP_ENFORCE=true`; the server's log shows the local
+database. The read-only guard is kept, for repeatable runs rather than to protect
+production. The demo-video recorder stays on production on purpose (its README says why).
+
+**Left:** task 6, the guard.
 
 ## Spike, 26 Nov 2026 (schema only, no rows)
 

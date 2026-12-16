@@ -1,8 +1,9 @@
 // Network guard: makes "this test doesn't write" an enforced property.
 //
-// The Playwright server here runs against the PRODUCTION database (there is no local one),
-// so any mutating request the browser makes is aborted, recorded, and fails the test via
-// assertNoWrites(). A test that needs to exercise a write answers it itself with
+// Any mutating request the browser makes is aborted, recorded, and fails the test via
+// assertNoWrites(). The Playwright server has run on the local copy since BL-06 task 5, so
+// this no longer protects production; it keeps runs repeatable, since a write to the copy
+// would change what the next run sees until the next `tools/local-db.sh load`. A test that needs to exercise a write answers it itself with
 // page.route() registered AFTER this guard — Playwright runs the most recently added
 // matching route first, so the test's handler wins and nothing reaches the server.
 //

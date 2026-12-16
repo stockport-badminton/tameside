@@ -32,8 +32,9 @@ committing it.** Working files go to `tools/demo-video/generated/` (gitignored).
 
 ## It reads production, and writes nothing
 
-There is no local database (BL-06), so the server reads the production one, as the e2e suite
-does. The recorder makes that safe in three ways:
+The server reads the production database on purpose: the video shows the real league's
+pages, and BL-06's guard (task 6) will let the recorder through for that reason. (The e2e
+suite moved to the local copy in Dec 2026.) The recorder makes that safe in three ways:
 
 - **No `DEV_MODE`:** the server runs anonymously. That also keeps the superadmin's Admin menu
   out of the shot.

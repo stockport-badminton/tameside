@@ -1,6 +1,6 @@
 // The superadmin "Replace photo" panel on the confirmation page.
 //
-// Reads a real draft (row 2176) from production like every other spec here; every write
+// Reads a real draft (row 2176) from the local copy like every other spec here; every write
 // — the presign, the PUT, the conversion and the save — is answered by page.route, so
 // nothing reaches S3 or the database.
 const { test, expect } = require('@playwright/test');

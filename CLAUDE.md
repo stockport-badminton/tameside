@@ -51,7 +51,7 @@ The scrubbed copy's addresses are all aliases and the dev-mode mock logs in as
 
 **A local database exists, opt in** (BL-06, Nov 2026). `utils/db_connect.js` honours
 `LOCAL_DATABASE_URL` only when `NODE_ENV !== 'production'`; unset, everything still talks to
-production, including Playwright (below) until BL-06 task 5. `load` reads production with
+production; Playwright (below) is the exception, on the copy since BL-06 task 5. `load` reads production with
 `pg_dump` (through the container's own, via the session pooler) and rebuilds the copy from
 scratch: mail, session, push and contact-form tables come across empty, and every address
 becomes a plus-alias of the results mailbox (`tameside.badders.results+firstnamelastname@`,
@@ -66,10 +66,14 @@ Playwright (`test/e2e/`) covers the two pages whose behaviour lives in browser J
 email-scorecard entry wizard (step navigation, live score validation, OCR-photo reuse) and
 the roster editor (drag on mouse and touch, keyboard, menu, Save/Discard) — not the whole
 site. It boots the real server via `playwright.config.js`'s `webServer` (`DEV_MODE=true
-NODE_ENV=development` on port 8199) and drives a real Chromium browser against it, so it
-reads the **production** database (there is no local one). Reads only: the roster spec's
+NODE_ENV=development` on port 8199) and drives a real Chromium browser against it. **The
+server runs on the local copy** (BL-06 task 5, Dec 2026), through the `dev:local` preload,
+and starts the database itself (`tools/local-db.sh up`); the copy must have been loaded
+once. It never reuses a server already on the port, which could be one on production.
+Still reads only, by choice now rather than necessity: the roster spec's
 `test/e2e/helpers/read-only.js` aborts every write the page attempts, and the tests that
-exercise a write answer it themselves with `page.route` so it never reaches the server.
+exercise a write answer it themselves with `page.route`, so one run can't change what the
+next sees. A spec that genuinely needs a real write can now make one, on the copy.
 
 ```bash
 # Docker build & run locally
