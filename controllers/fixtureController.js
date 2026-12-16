@@ -337,7 +337,9 @@ exports.fixture_get_summary = function(req, res,next) {
             res.render('homepage', {
                 static_path: '/static',
                 title : "Homepage",
-                pageDescription : "Clubs: Aerospace, College Green, Disley, GHAP, Hyde, Manchester Edgeley, Manor, Mellor, Medlock, Shell. Social and Competitive badminton in and around Tameside.",
+                pageDescription : "Inter-club badminton in and around Tameside.",
+                documentTitle : "Tameside Badminton League | Fixtures, Results & Tables",
+                metaDescription : "Inter-club badminton league for clubs across Tameside, Stockport, Macclesfield, Wilmslow and south Manchester. Fixtures, results, league tables and club nights.",
                 result : recentResults,
                 row : upcomingFixtures,
                 scorecards:scorecards,

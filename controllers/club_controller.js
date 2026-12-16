@@ -79,6 +79,12 @@ exports.club_list_detail = function(req, res, next) {
                  static_path: '/static',
                  title : "Local Badminton Club Information",
                  pageDescription : "Find your local badminton clubs, when they play, where they play.",
+                 // What a search result shows. The club names come from the rows, so a
+                 // club joining or leaving can't leave the description stale (the
+                 // homepage's hardcoded list had lost two clubs).
+                 documentTitle : "Badminton Clubs & Club Nights | Tameside Badminton League",
+                 metaDescription : "Where and when to play badminton: club nights, venues and match nights for "
+                   + newClubArray.map(function (c) { return c.name; }).filter(Boolean).join(', ') + '.',
                  result: newClubArray,
                  error: false,
                  recaptcha : process.env.RECAPTCHA,
