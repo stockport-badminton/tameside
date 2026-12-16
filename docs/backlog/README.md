@@ -13,6 +13,13 @@ This list used to exist only in the assistant's memory, which nobody else could 
 did not track. Keep it here, and keep it current: when something lands, move its brief to
 `done/` or delete the row.
 
+Took 15 Dec 2026, from league-site `1d95af2`: `f70fa7d` (browser errors to our own
+`/client-error`, browser Sentry out; ours inline in the header and with a per-instance log
+budget, as we have no rate limiter) and `80d8369` (`worker-src` without `blob:`; same PostHog
+project, so their check holds), and `27f5a4f` (PostHog gives up quietly when a blocker
+serves an empty `array.js`, which would otherwise be a client-error per such visit). Not
+ours: `4b5078d`/`5379903` (HARD-50, Bootstrap 4 to 5), `1d95af2` (their card's rule number).
+
 Last reviewed 9 Dec 2026, against league-site `d1984a3`. Nothing to take now. Already ours:
 `71d3535` (an event id that isn't a number 404s; our route has been `/event/:id(\d+)` all
 along). Not ours: `d1984a3` (void fixtures in the orphan-drafts check; we have no such check

@@ -606,10 +606,10 @@ intermittent "that review has expired" in production.
   would be machinery for a problem nobody has. Revisit only if photo review is ever shared
   out to captains.
 
-> Browser Sentry captures console at `levels: ['error']` (`views/header.ejs`), so a stray
-> `console.error` used as a debug log files a Sentry issue per occurrence. One in the
-> scorecard upload path (logging the S3 URL) was doing exactly that — Sentry
-> JAVASCRIPT-1VD. Use `console.log` for debug output on any page a logged-in user sees.
+> The browser error reporter (`views/header.ejs`) reports `console.error` too, so a stray
+> one used as a debug log sends a `client-error` per page load. One in the scorecard upload
+> path (logging the S3 URL) did exactly that under browser Sentry — JAVASCRIPT-1VD. Use
+> `console.log` for debug output in the browser.
 
 ### Authorization
 
@@ -890,15 +890,27 @@ sends when `NODE_ENV=production` or `K_SERVICE` is present (so local/dev/test ne
 ship events). The central 500 handler in `app.js` **must** be a 4-arg function
 (`err, req, res, next`) — Express only registers error middleware by arity.
 Read-only triage: `tools/sentry/sentry-issues.js` (uses `SENTRY_AUTH_TOKEN`).
-Browser Sentry lives in `views/header.ejs` (logged-in users only) and scopes
-`captureConsoleIntegration` to `levels: ['error']`. It is gated twice: `monitoringEnabled` at
-render time, and a runtime host check (`window.tblServedByUs`, shared with PostHog) that
-inserts the loader only on https and our own
-hostname / `www.` / this service's run.app host — so a *saved copy* of a page (Stockport's
-JAVASCRIPT-1VF, a `file://` share) does not report as production. Exact host matches, never
-a suffix. `test/browser-sentry-gate.test.js` runs the emitted script in a vm. The browser
-DSN is still Stockport's `javascript` project (TODO in the header). **No session replay in
-Sentry any more** — its 50 a month, shared with Stockport, ran out within days.
+**There is no browser Sentry** (Dec 2026, Stockport `f70fa7d`). Browser errors go to our
+own `POST /client-error` (`controllers/clientErrorController.js`) and land in Cloud Logging
+as `client-error:` WARNING lines: `jsonPayload.message =~ "client-error:"`. The browser SDK
+had reported into **Stockport's** `javascript` project, for logged-in users only, and loaded
+after the page, so it missed load-time errors; Stockport measured 3 issues in 90 days for
+33 KB gzipped a page.
+
+- **The listener is inline in `<head>`** in `views/header.ejs`: uncaught errors, unhandled
+  rejections and `console.error`, from every production visitor, at most ten a page and each
+  once, with the account id when logged in. It moves to a file with REARCH-07.
+- **Gated twice**: `monitoringEnabled` at render time, and `window.tblServedByUs` at run time
+  (https and our own hostname / `www.` / this service's run.app host, exact matches, shared
+  with PostHog), so a *saved copy* of a page (Stockport's JAVASCRIPT-1VF, a `file://` share)
+  does not report. `test/browser-error-reporter.test.js` runs the emitted script in a vm.
+- **The collector answers 204 to everything** and strips query strings, control characters
+  and extension frames. **We have no rate limiter**, so it has a per-instance budget of log
+  lines a minute (`LOG_BUDGET`) and logs how many it dropped. Body capped at 16kb.
+- No session replay in Sentry either — its 50 a month, shared with Stockport, ran out within
+  days. PostHog records the scorecard pages.
+- **CSP**: the Sentry hosts and `worker-src blob:` went with it. **Turning on canvas
+  recording in PostHog needs `blob:` back in `worker-src`**, or recording stops silently.
 
 ### PostHog (analytics and session recordings)
 
@@ -1979,7 +1991,7 @@ inside a PDF 1.5 `/ObjStm`, where a byte-level walk cannot see it.
   a captain whose upload failed saw nothing at all — no alert, no message, an empty
   `scoresheet-url`, and a filed scorecard with no photo. That is the shape of the
   "scorecard came in with no photo" reports. They alert now, via `console.log` not
-  `console.error`, because browser Sentry captures console at level `error`.
+  `console.error`, because the browser error reporter reports `console.error`.
 - **Without an `accept` attribute the file dialog never offered a PDF**, so the whole
   server-side conversion was unreachable from the UI. All the file inputs carry one now.
 - **Fixtures are generated** (`test/fixtures/documents/make-document-fixtures.js`), one

@@ -265,6 +265,13 @@ app.post(securityHeaders.REPORT_PATH, access.public,
   }),
   require('./controllers/cspReportController').receive);
 
+// Browser errors from the listener in header.ejs (controllers/clientErrorController.js),
+// which replaced Sentry's browser SDK in Dec 2026. Sent by sendBeacon, which posts a
+// string as text/plain, so this has its own parser too.
+app.post('/client-error', access.public,
+  express.json({ type: ['application/json', 'text/plain'], limit: '16kb' }),
+  require('./controllers/clientErrorController').receive);
+
 
 // Compress text responses. Registered ahead of the static mounts and all routes so
 // it covers both the served assets and the rendered HTML — nothing was compressed

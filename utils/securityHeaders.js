@@ -115,16 +115,15 @@ function allowlist() {
     'script-src': [
       "'self'",
       // Not a shortcut: ~86 inline on*= handlers across 12 views and inline <script>
-      // blocks in ~26 (the Sentry and PostHog loaders, the scorecard wizard, the Maps
+      // blocks in ~26 (the error reporter and PostHog loader, the scorecard wizard, the Maps
       // bootstrap). A nonce does not help: with a nonce present the browser IGNORES
       // 'unsafe-inline', which kills every attribute handler, and a handler cannot carry
       // a nonce. Removing them is Stockport's HARD-15, a separate job.
       "'unsafe-inline'",
       // NOT 'unsafe-eval'. See check 4 above.
 
-      'https://js-de.sentry-cdn.com',    // header.ejs: the browser Sentry loader
-      'https://browser.sentry-cdn.com',  // what that loader fetches, and every
-                                         // Sentry.lazyLoadIntegration call
+      // The browser Sentry loader and its bundle (js-de. and browser.sentry-cdn.com) went
+      // with the browser SDK, Dec 2026: errors go to /client-error, which is 'self'.
       'https://eu-assets.i.posthog.com', // header.ejs: PostHog's array.js and the session
                                          // recorder it lazy-loads. Injected at runtime, so
                                          // there is no <script src> to grep for.
@@ -176,8 +175,7 @@ function allowlist() {
 
     'connect-src': [
       "'self'",
-      'https://*.ingest.de.sentry.io',     // the DSN in header.ejs
-      'https://browser.sentry-cdn.com',
+      // Sentry's ingest and CDN hosts went with the browser SDK, Dec 2026.
       'https://eu.i.posthog.com',          // PostHog events and session recordings
       'https://eu-assets.i.posthog.com',   // and its remote config
       'https://maps.googleapis.com',
@@ -207,10 +205,13 @@ function allowlist() {
 
     'worker-src': [
       "'self'",   // /sw.js, registered by pwa-head.ejs
-      // Sentry's loader bundle (bundle.tracing.replay) compresses in a Worker built from a
-      // blob URL. First report 24 Nov 2026 on /populated-scorecard-beta/2352; Stockport
-      // allowed the same. A worker from a blob this origin made, not script from anywhere.
-      'blob:',
+      // No blob:. It was here (24 Nov 2026) for Sentry's loader bundle, which compressed in
+      // a Worker built from a blob URL; the browser SDK went in Dec 2026. Stockport checked
+      // on 9 Dec 2026 (80d8369) that nothing else needs it, and the PostHog project is the
+      // same one: its recorder builds a blob worker only for canvas capture, which is off
+      // (remote config `recordCanvas: false`), and the Maps vector map starts no worker.
+      // **Turning on canvas recording in PostHog needs blob: back here**, or recording
+      // stops silently on the scorecard pages.
     ],
     'manifest-src': ["'self'"], // /manifest.json
     'media-src': ["'self'"],    // admin/weekly-video-preview.ejs: /social-video/:aspect

@@ -13,7 +13,7 @@
   <div class="row">
     <div class="col-12 col-lg-10">
     <p>This policy explains what personal information the Tameside Badminton League holds, why, who else handles it on our behalf, and what you can ask us to do with it. The league is run by volunteers, and this site is how we organise fixtures, record results and keep in touch with clubs.</p>
-    <p><em>Last updated 7 November 2026.</em></p>
+    <p><em>Last updated 15 December 2026.</em></p>
 
     <h2 class="h4 mt-4">Who we are</h2>
     <p>The Tameside Badminton League is responsible for the information described here. To ask a question or exercise any of your rights, use the <a href="/contact-us">contact form</a> or email <a href="mailto:results@tameside-badminton.co.uk">results@tameside-badminton.co.uk</a>.</p>
@@ -53,7 +53,7 @@
     <ul>
       <li><strong>Visitor statistics (PostHog).</strong> We count which pages are visited, how fast they load, how people find the site, and the type of device and browser, so we know what is used and what is slow. This uses no cookies and stores nothing on your device. If you are logged in, the statistics carry your internal account id, your role on the site and, for a club officer, your club, but not your name. These statistics are deleted after 30 days.</li>
       <li><strong>Session recordings (PostHog).</strong> When a logged-in captain enters a result, we record how the result form is used: the pages, clicks and what is typed into it. This lets us see where the form is confusing or the scorecard photo is not read, and fix it. Recordings include the names and scores on the form. They are only made on the result-entry pages, only for logged-in users, use no cookies, and are deleted after about a month.</li>
-      <li><strong>Error reports (Sentry).</strong> When something goes wrong on the site, we receive a technical report so we can fix it. It identifies your account by an internal id, not by name. Reports are deleted after 30 days.</li>
+      <li><strong>Error reports.</strong> When something goes wrong on the site, we receive a technical report so we can fix it: what failed, on which page, and the type of browser. Errors in your browser go to our own logs on Google Cloud; errors on our server go to Sentry. If you are logged in, a report identifies your account by an internal id, not by name. Reports are deleted after 30 days.</li>
     </ul>
 
     <h2 class="h4 mt-4">Our legal basis</h2>
@@ -62,13 +62,13 @@
     <h2 class="h4 mt-4">Who handles your information for us</h2>
     <p>We do not sell your information or share it for marketing. These services store or process it on our behalf:</p>
     <ul>
-      <li><strong>Google Cloud and Firebase</strong>: hosting the site (London), and reading scorecard photographs;</li>
+      <li><strong>Google Cloud and Firebase</strong>: hosting the site (London), its logs (including error reports from your browser), and reading scorecard photographs;</li>
       <li><strong>Supabase</strong>: the league database (London);</li>
       <li><strong>Amazon Web Services</strong>: storing scorecard photographs (Ireland);</li>
       <li><strong>Mailjet</strong>: sending league email (EU);</li>
       <li><strong>Resend</strong>: receiving email sent to the league's list addresses, registrations@ and rearrangements@ (United States);</li>
       <li><strong>Auth0</strong>: logins;</li>
-      <li><strong>PostHog</strong> (EU) and <strong>Sentry</strong> (Germany): as described above;</li>
+      <li><strong>PostHog</strong> (EU) and <strong>Sentry</strong> (Germany, server errors only): as described above;</li>
       <li><strong>Google Maps</strong> on club pages, and <strong>Google reCAPTCHA</strong> on the contact form;</li>
       <li><strong>Meta</strong>: the league's Facebook and Instagram accounts.</li>
     </ul>

@@ -33,7 +33,7 @@ describe('CSP_ENFORCE', () => {
     assert.deepStrictEqual(enforced['default-src'], ["'self'"]);
     assert.deepStrictEqual(enforced['frame-ancestors'], ["'self'"]);
     assert.ok(enforced['form-action'].some((s) => s.startsWith('https://')), 'Auth0 kept');
-    assert.ok(enforced['script-src'].includes('https://js-de.sentry-cdn.com'));
+    assert.ok(enforced['script-src'].includes('https://eu-assets.i.posthog.com'));
     assert.deepStrictEqual(enforced['report-uri'], ['/csp-report']);
   });
 
@@ -103,4 +103,15 @@ describe('every CDN a view loads from is allowed', () => {
     }
     assert.deepStrictEqual(missing, []);
   });
+});
+
+// Browser Sentry went in Dec 2026 (errors go to /client-error, 'self'), and with it the
+// one known reason for a blob: worker. Restoring either fails here.
+test('no Sentry host and no blob: worker in the allowlist', () => {
+  process.env.CSP_ENFORCE = 'true';
+  try {
+    const enforced = sh.enforcedDirectives();
+    assert.ok(!JSON.stringify(enforced).includes('sentry'), 'no Sentry host');
+    assert.deepStrictEqual(enforced['worker-src'], ["'self'"]);
+  } finally { delete process.env.CSP_ENFORCE; }
 });

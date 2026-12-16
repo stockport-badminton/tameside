@@ -4,7 +4,7 @@
 // It replaced Sentry's replay because the 50-a-month quota ran out within days, mostly on
 // the stats pages, and it replaced Google Analytics in Nov 2026 after a month side by side. What matters is the gate: production, served by us, not a superadmin, nothing
 // stored in the browser, and recording only where captains enter results. As in
-// browser-sentry-gate.test.js, this runs the block THE TEMPLATE ACTUALLY EMITS against a
+// browser-error-reporter.test.js, this runs the block THE TEMPLATE ACTUALLY EMITS against a
 // fake `location`, rather than a copy of it written here.
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
@@ -46,7 +46,7 @@ function renderHeader(env, user) {
 // `readyState` is the document's at the time the block runs. The header runs before the
 // page has loaded, so it is 'loading' unless a test says otherwise, and PostHog is only
 // fetched once `fireLoad` is true (the default) and the load event is dispatched.
-function runPostHog(html, { pathname, servedByUs = true, queued, readyState = 'loading', fireLoad = true, out = {} }) {
+function runPostHog(html, { pathname, servedByUs = true, queued, readyState = 'loading', fireLoad = true, blocked = false, out = {} }) {
   const m = html.match(/\(function \(\) \{\s*var RECORD_PATHS[\s\S]*?\}\)\(\);/);
   if (!m) throw new Error('PostHog block not found in rendered header');
   const injected = [];
@@ -70,6 +70,8 @@ function runPostHog(html, { pathname, servedByUs = true, queued, readyState = 'l
   if (fireLoad) onLoad.forEach((fn) => fn());
   const script = injected.find((el) => /posthog\.com\/static\/array\.js$/.test(el.src));
   if (!script) return null;
+  // A content blocker serving an empty array.js: onload fires, window.posthog never exists.
+  if (blocked) { script.onload(); return 'blocked'; }
   const seen = { calls: [] };
   sandbox.window.posthog = {
     init: (key, config) => { seen.key = key; seen.config = config; },
@@ -164,6 +166,11 @@ describe('PostHog', () => {
     const { registered } = runPostHog(html, { pathname: '/' });
     assert.strictEqual(registered.role, 'admin');
     assert.strictEqual(registered.club, 'Hyde</script><script>alert(1)');
+  });
+
+  // Stockport 27f5a4f. Thrown, it would be a client-error for every visitor with a blocker.
+  it('gives up quietly when a blocker serves an empty array.js', () => {
+    assert.strictEqual(runPostHog(anon, { pathname: '/', blocked: true }), 'blocked');
   });
 
   it('turns on web vitals attribution', () => {

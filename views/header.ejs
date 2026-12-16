@@ -1,5 +1,5 @@
 <%
-/* Browser Sentry and PostHog are gated to real deployments, mirroring instrument.js's
+/* Browser error reporting and PostHog are gated to real deployments, mirroring instrument.js's
  * server-side condition exactly. Without this Sentry fired from every local run and every
  * headless Playwright run, tagged `production` because nothing set `environment` — 65
  * of the 68 events on one project's list came from localhost:8199, this repo's e2e
@@ -33,7 +33,7 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
       };
       window.tblTrack.queue = [];
     <% if (monitoringEnabled) { %>
-      // Are we actually the ones serving this page? Shared by Sentry and PostHog.
+      // Are we actually the ones serving this page? Shared by the error reporter and PostHog.
       //
       // `monitoringEnabled` is decided when the page is RENDERED, which keeps localhost and
       // the test suites out of production's projects. But a rendered page keeps its
@@ -49,6 +49,79 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
         return l.protocol === 'https:' && (h === site || h === 'www.' + site
           || /^tameside-site-[a-z0-9]+-nw\.a\.run\.app$/.test(h));
       })(window.location);
+
+      // Browser errors, to our own collector: POST /client-error, which writes them to Cloud
+      // Logging (controllers/clientErrorController.js). It replaced Sentry's browser SDK in
+      // Dec 2026 (Stockport f70fa7d). It listens from here, in <head>, so an error while the
+      // page is still loading is caught, which the late-loaded Sentry missed; and every
+      // visitor reports, not only logged-in ones.
+      //
+      // Three sources: uncaught errors, unhandled promise rejections, and console.error
+      // (what Sentry's console integration collected; the photo upload reports that way).
+      // So a console.error used as a debug log still reports: use console.log for those.
+      //
+      // At most ten reports a page load, and an identical one only once, so a loop that
+      // throws on every frame costs ten beacons. Errors from a browser extension's script,
+      // and the bare "Script error." of a cross-origin script, which carries nothing to act
+      // on, are not sent.
+      (function () {
+        if (!window.tblServedByUs) return;
+        var ENV = <%- jsonForScript(process.env.NODE_ENV || 'production') %>;
+        var ACCOUNT = <%- jsonForScript(typeof user !== 'undefined' ? String(user.user_id) : null) %>;
+        var sent = 0;
+        var seen = {};
+        var report = function (kind, message, source, line, column, stack) {
+          message = String(message || '').slice(0, 500);
+          if (!message || sent >= 10) return;
+          if (source && !/^https?:/.test(source)) return;
+          if (/^Script error\.?$/.test(message) && !source) return;
+          var key = kind + '|' + message + '|' + source + '|' + line;
+          if (seen[key]) return;
+          seen[key] = true;
+          sent++;
+          var body = JSON.stringify({
+            kind: kind,
+            message: message,
+            source: source || undefined,
+            line: line || undefined,
+            column: column || undefined,
+            stack: stack ? String(stack).slice(0, 4000) : undefined,
+            page: location.pathname,
+            environment: ENV,
+            account: ACCOUNT || undefined,
+          });
+          try {
+            if (navigator.sendBeacon && navigator.sendBeacon('/client-error', body)) return;
+          } catch (e) { /* fall through to fetch */ }
+          try {
+            fetch('/client-error', { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+          } catch (e) { /* nothing more to try */ }
+        };
+        window.tblReportError = report;
+
+        window.addEventListener('error', function (e) {
+          report('error', e.message || (e.error && e.error.message), e.filename, e.lineno, e.colno, e.error && e.error.stack);
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          report('rejection', (r && r.message) || String(r), null, null, null, r && r.stack);
+        });
+        var consoleError = console.error;
+        console.error = function () {
+          try {
+            var parts = [];
+            var stack;
+            for (var i = 0; i < arguments.length; i++) {
+              var a = arguments[i];
+              if (a instanceof Error) { parts.push(a.message); stack = stack || a.stack; }
+              else if (typeof a === 'string') parts.push(a);
+              else { try { parts.push(JSON.stringify(a)); } catch (e) { parts.push(String(a)); } }
+            }
+            report('console', parts.join(' '), null, null, null, stack);
+          } catch (e) { /* never let reporting break the caller */ }
+          return consoleError.apply(console, arguments);
+        };
+      })();
     <% if (process.env.POSTHOG_KEY) { %>
       // PostHog: web analytics on every page, and session recordings on the
       // results-entry pages only. It replaced Google Analytics in Nov 2026, after a month
@@ -101,6 +174,10 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
         s.crossOrigin = 'anonymous';
         s.src = 'https://eu-assets.i.posthog.com/static/array.js';
         s.onload = function () {
+          // A content blocker can serve an empty array.js: onload fires and posthog never
+          // exists. Without this the init below throws, and the error reporter above logs
+          // it for every such visitor (Stockport 27f5a4f).
+          if (!window.posthog) return;
           // A recorded page uses in-memory persistence instead of cookieless mode,
           // because the recorder cannot run cookieless: that mode keeps no session in
           // the browser (PostHog assigns $session_id server-side), and without one the
@@ -142,52 +219,7 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
       <% if (typeof user !== 'undefined') { %>
     <script>
     localStorage.setItem('user', JSON.stringify(<%- jsonForScript(user) %>))
-    <% if (monitoringEnabled) { %>
-  window.sentryOnLoad = function () {
-      // in here, Sentry is ensured to be loaded & fully available
-
-      // No session replay here any more: PostHog records the results-entry pages (above).
-      // Sentry's free tier is 50 replays a month shared with league-site, which ran out
-      // within days once the stats pages were on the list, and a replay that starts at
-      // the error (buffer mode keeps ~60s) misses the OCR steps that come before it.
-      // Two recorders on one phone page would also be twice the CPU for one recording.
-      Sentry.init({
-        dsn: "https://41a5442332daa78ebc9dba9dfe8da392@o4508301910540288.ingest.de.sentry.io/4508301914800208",
-        // TODO: this DSN is the `javascript` project, which belongs to league-site —
-        // tameside browser errors are indistinguishable from that site's in one shared
-        // list. Needs a `tameside-javascript` project creating in Sentry, then swap the
-        // key here AND in the CDN loader URL below (it embeds the same public key).
-        // The server side is already separated correctly (SENTRY_DSN -> tameside-node).
-        environment: "<%= process.env.NODE_ENV || 'production' %>",
-        tracesSampleRate: 0,
-      });
-
-
-      Sentry.lazyLoadIntegration("captureConsoleIntegration").then(
-        (integration) => {
-          // Only forward real errors — not console.log/info/debug/warn — so
-          // stray logging (and third-party console noise like Maps
-          // deprecation warnings) doesn't flood Sentry / the free-tier quota.
-          Sentry.addIntegration(integration({ levels: ['error'] }));
-        },
-      );
-      Sentry.setUser({ id: '<%= user.user_id %>' });
-    };
-    <% } %>
   </script>
-  <% if (monitoringEnabled) { %>
-  <%# The loader is inserted only when tblServedByUs (above) says this page is really
-      being served by us — never a static <script src>, which a saved copy would fetch. %>
-  <script>
-    (function () {
-      if (!window.tblServedByUs) return;
-      var s = document.createElement('script');
-      s.src = 'https://js-de.sentry-cdn.com/41a5442332daa78ebc9dba9dfe8da392.min.js';
-      s.crossOrigin = 'anonymous';
-      document.head.appendChild(s);
-    })();
-  </script>
-  <% } %>
     <% } %>
     
     
