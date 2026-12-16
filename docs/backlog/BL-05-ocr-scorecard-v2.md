@@ -149,7 +149,7 @@ still goes through `matchFixturePair` and the date through `cardDateNear`, uncha
   a pure refactor for v1. Also the v2 fixtures, the A/B decode with its two-and-two
   constraint, the lady votes, and a v2 photo reaching neither extractor (cropped) giving
   `not-a-card`.
-- Accuracy harness (`scripts/ocr-accuracy/`, gitignored): add `layout` to its output and
+- Accuracy harness (`tools/ocr-accuracy/`): add `layout` to its output and
   report the two separately. v1 numbers must not move. Re-run once real v2 cards accrue
   in the bucket; the photos are already kept under their keys.
 

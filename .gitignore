@@ -42,3 +42,4 @@ uat-cards/
 static/css/style.css
 .preview-emails/
 tools/demo-video/generated/
+tools/ocr-accuracy/generated/

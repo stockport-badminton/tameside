@@ -2121,11 +2121,12 @@ card** — Stockport's `recogniseCard` rules were not ported for that reason.
   rewrap. Rendered by macOS, 13 of our 14 declined real-card PDFs read 30-36 cells, so
   rendering would be new work on both sides, not a port.
 
-**Accuracy is measured, not guessed** (Oct 2026). `scripts/ocr-accuracy/` (gitignored — it
-holds a scorecardstore/player dump) replays the wizard's pipeline over 273 filed cards
-against what captains submitted, from cached Vision responses, in ~5s:
-`cd scripts/ocr-accuracy/accuracy && TEAMS=fixture MODES=live node eval2.js`. Run it before
-and after any change to extraction or matching; every number below came from it.
+**Accuracy is measured, not guessed** (Oct 2026). `tools/ocr-accuracy/` replays the
+wizard's pipeline over 273 filed cards against what captains submitted, from cached Vision
+responses, in ~5s: `TEAMS=fixture MODES=live node tools/ocr-accuracy/eval.js`. Run it before
+and after any change to extraction or matching; every number below came from it. The
+scripts are committed (Dec 2026, as Stockport's `tools/scorecard-bench/`); their data is in
+the gitignored `generated/`, because it holds player names. Its README says how to rebuild it.
 
 | | before | after |
 |---|---|---|
