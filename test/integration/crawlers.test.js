@@ -112,6 +112,7 @@ describe('sitemap.xml', () => {
       { id: 7001, date: new Date(2026, 9, 7), status: 'complete', homeTeam: 'Hyde A', awayTeam: 'G.H.A.P A' },
       { id: 7002, date: new Date(2026, 11, 2), status: 'outstanding', homeTeam: 'Manor B', awayTeam: 'Mellor A' },
     ]);
+    setModel('Club', 'getPublicClubs', async () => [{ id: 47, name: 'Hyde' }, { id: 53, name: 'G.H.A.P' }]);
   }
 
   test('lists the public pages, the divisions and this season\'s fixtures', async () => {
@@ -121,7 +122,7 @@ describe('sitemap.xml', () => {
     assert.match(res.headers['content-type'], /^application\/xml/);
     const locs = [...res.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     for (const p of ['/', '/info/clubs', '/tables/Division-1', '/results/Division-2', '/results-grid/Division-1',
-                     '/event/7001/07102026-Hyde%20A-G.H.A.P%20A']) {
+                     '/event/7001/07102026-Hyde%20A-G.H.A.P%20A', '/clubs/hyde', '/clubs/ghap']) {
       assert.ok(locs.includes(SITE + p), p);
     }
     assert.ok(res.text.includes('<lastmod>2026-10-07</lastmod>'), 'a played fixture carries its date');
@@ -156,7 +157,9 @@ describe('llms.txt', () => {
     assert.match(res.headers['content-type'], /^text\/plain/);
     assert.ok(res.text.startsWith('# Tameside Badminton League\n'));
     assert.ok(res.text.includes('2 divisions (Division 1, Division 2) and 1 member clubs'));
-    assert.ok(res.text.includes('- **Hyde**: club night Wednesday 8pm at Astley Sports College (Yew Tree Lane, Dukinfield).'));
+    assert.ok(res.text.includes(`- [Hyde](${SITE}/clubs/hyde): club night Wednesday 8pm at Astley Sports College (Yew Tree Lane, Dukinfield).`));
+    // Hyde plays only here; a club in both leagues says so, with its page there.
+    assert.ok(!res.text.includes('Also plays in'));
     assert.ok(!res.text.includes('No Club'));
     assert.ok(res.text.includes(`(${SITE}/tables/Division-1)`));
   });

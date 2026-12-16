@@ -170,3 +170,21 @@ describe('hyphenatedDivisionPath', () => {
     assert.doesNotMatch(nav, /href="\/(results|tables)\/[^"\/]* [^"]*"/);
   });
 });
+
+describe('clubSlug / clubPath', () => {
+  const { clubSlug, clubPath } = require('../utils/siteUrl');
+  const { SIBLING_SLUGS } = require('../utils/siblingLeague');
+
+  it('drops punctuation and hyphenates spaces, as Stockport does', () => {
+    assert.strictEqual(clubSlug('G.H.A.P'), 'ghap');
+    assert.strictEqual(clubSlug('Manchester Edgeley'), 'manchester-edgeley');
+    assert.strictEqual(clubSlug('  Syddal   Park '), 'syddal-park');
+    assert.strictEqual(clubPath({ name: 'Alderley Park' }), '/clubs/alderley-park');
+  });
+
+  // The cross-links to Stockport assume the two sites build the same slug from the same
+  // name. A list entry that isn't slug-shaped can never match one of our clubs.
+  it('every Stockport cross-link entry is a slug clubSlug can produce', () => {
+    for (const s of SIBLING_SLUGS) assert.strictEqual(clubSlug(s), s, s);
+  });
+});

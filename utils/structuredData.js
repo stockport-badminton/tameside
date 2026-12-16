@@ -16,7 +16,9 @@
 // renaming the title (row 3 of the backlog does) would have dropped it silently. The page
 // now passes `jsonLd` and header.ejs prints whatever it is given.
 
-const { absoluteUrl, eventPath } = require('./siteUrl');
+const { absoluteUrl, eventPath, clubPath, clubSlug } = require('./siteUrl');
+const { clubNightText } = require('./clubNight');
+const { siblingClubPage } = require('./siblingLeague');
 const { isoDay } = require('./ukDate');
 
 const LEAGUE_NAME = 'Tameside Badminton League';
@@ -145,6 +147,83 @@ function sportsEvent(f, opts = {}) {
   return out;
 }
 
+// Club night -> OpeningHoursSpecification (Stockport's openingHours, with one difference).
+//
+// `clubNight` holds a day abbreviation ("Tue") and `clubNightText` the human string
+// ("Tuesday 8pm", "Tues 8pm - 10pm Summer Club available..."). Stockport takes the day from
+// the column first; here the TEXT wins, because it is what the page shows and the two
+// disagree: Manchester Edgeley's column says Sun and its text "Thursday 8pm" (Dec 2026).
+// Markup that contradicts the visible page is worse than none. `closes` only when the text
+// really gives a range.
+const DAY_NAMES = {
+  mon: 'Monday', monday: 'Monday',
+  tue: 'Tuesday', tues: 'Tuesday', tuesday: 'Tuesday',
+  wed: 'Wednesday', weds: 'Wednesday', wednesday: 'Wednesday',
+  thu: 'Thursday', thur: 'Thursday', thurs: 'Thursday', thursday: 'Thursday',
+  fri: 'Friday', friday: 'Friday',
+  sat: 'Saturday', saturday: 'Saturday',
+  sun: 'Sunday', sunday: 'Sunday',
+};
+
+function openingHours(clubNight, nightText) {
+  let day = null;
+  const m = String(nightText || '').match(/\b(monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\b/i);
+  if (m) day = DAY_NAMES[m[1].toLowerCase()];
+  if (!day) day = DAY_NAMES[String(clubNight || '').trim().toLowerCase()];
+  if (!day) return null;
+
+  const times = String(nightText || '').match(/\d{1,2}(?:[.:]\d{2})?\s*(?:am|pm)/gi) || [];
+  const opens = to24h(times[0]);
+  if (!opens) return null;
+  const spec = { '@type': 'OpeningHoursSpecification', dayOfWeek: 'https://schema.org/' + day, opens };
+  const closes = times.length > 1 ? to24h(times[1]) : null;
+  if (closes) spec.closes = closes;
+  return spec;
+}
+
+// A club, on its own page and on /info/clubs. SportsClub is a LocalBusiness subtype, so
+// address, geo and opening hours apply to it directly — which is what a "badminton clubs
+// near me" query reads. This replaces literal JSON in views/header.ejs that hardcoded
+// "Cheshire", picked the town from a list of Stockport's towns, put the club's own website
+// in `url` (claiming markup for a page we don't control) and 500'd on a null address.
+// Two row shapes: /info/clubs regroups clubDetail() into {venue, address}; the club page's
+// Club.getPublicClubs() selects {venueName, venueAddress}.
+function sportsClub(c) {
+  const venueName = c.venueName || c.venue;
+  const venueAddress = c.venueAddress || c.address;
+  const out = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsClub',
+    name: /badminton/i.test(c.name) ? c.name : `${c.name} Badminton Club`,
+    sport: 'Badminton',
+    url: absoluteUrl(clubPath(c)),
+    parentOrganization: leagueOrganization(),
+  };
+  const address = parseUkAddress(venueAddress);
+  if (address) out.address = address;
+  const geo = geoOf(c.Lat, c.Lng);
+  if (geo) out.geo = geo;
+  if (c.gMapUrl) out.hasMap = c.gMapUrl;
+  if (venueName) {
+    out.location = { '@type': 'Place', name: venueName };
+    if (address) out.location.address = address;
+    if (geo) out.location.geo = geo;
+  }
+  // The club's own site, and its page in the other league: both identify the same club.
+  // Social handles would go here too (Stockport's socialLinks.js), but no club of ours
+  // has one stored.
+  const website = String(c.clubWebsite == null ? '' : c.clubWebsite).trim();
+  const sibling = siblingClubPage(clubSlug(c.name));
+  const sameAs = [/^https?:\/\//i.test(website) ? website : null, sibling && sibling.url].filter(Boolean);
+  if (sameAs.length) out.sameAs = sameAs;
+
+  const night = clubNightText(c.clubNightText);
+  const hours = openingHours(c.clubNight, night);
+  if (hours) out.openingHoursSpecification = [hours];
+  if (night) out.description = `Club night: ${night}.`;
+  return out;
+}
+
 // Home > Division 1 results > Hyde A vs Mellor A. `crumbs` is [{ name, path }], innermost last.
 function breadcrumbs(crumbs) {
   return {
@@ -162,5 +241,5 @@ function jsonLd(obj) {
 
 module.exports = {
   parseUkAddress, geoOf, londonOffset, to24h, eventDateTime, eventStatusOf,
-  sportsEvent, breadcrumbs, leagueOrganization, jsonLd, LEAGUE_NAME, GEO_BOUNDS,
+  sportsEvent, sportsClub, openingHours, breadcrumbs, leagueOrganization, jsonLd, LEAGUE_NAME, GEO_BOUNDS,
 };

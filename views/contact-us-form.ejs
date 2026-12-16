@@ -7,21 +7,22 @@
 <section class="section">
     <div class="container">
 
+<% var _pre = (typeof preselectClub !== 'undefined' && preselectClub) ? preselectClub : null; %>
 <form role="form" id="contactUs" action="/contact-us" method="post">
   <div class="mb-3">
     <label for="contactType">Are you trying to get in touch with a committee member of a specific club?</label>
     <select class="form-select" name="contactType" id="contactType">
-      <option value="" disabled selected>Choose..</option>
-      <option value="Clubs">Club Secretaries</option>
+      <option value="" disabled<%= _pre ? '' : ' selected' %>>Choose..</option>
+      <option value="Clubs"<%= _pre ? ' selected' : '' %>>Club Secretaries</option>
       <option value="League">League Representatives</option>
     </select>
   </div>
-  <div class="mb-3 d-none" id="clubsDropDown">
+  <div class="mb-3<%= _pre ? '' : ' d-none' %>" id="clubsDropDown">
     <label for="clubSelect">Which club are you contacting?</label>
     <select class="form-select" id="clubSelect" name="clubSelect">
-      <option value="" disabled selected>Choose a Club</option>
+      <option value="" disabled<%= _pre ? '' : ' selected' %>>Choose a Club</option>
       <% clubs.forEach(function(row){ %>
-        <option value="<%= row['id'] %>"><%= row['name'] %></option>
+        <option value="<%= row['id'] %>"<%= String(row['id']) === _pre ? ' selected' : '' %>><%= row['name'] %></option>
       <% }) %>
     </select>
   </div>

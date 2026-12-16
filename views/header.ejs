@@ -267,30 +267,8 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
 
 
 
-    <% if (title == 'Local Badminton Club Information'){ 
-      for (row of result ){ %>
-        <script type="application/ld+json">
-          {
-            "@context": "http://schema.org/",
-            "@type": "SportsClub",
-            "name": "<%= row.name %> Badminton Club",
-            "url": "<%= row.clubWebsite %>",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "<%= row.address %>",
-              "addressLocality": "<%= row.address.match(/(Knutsford|Cheadle Hulme|Macclesfield|Cheadle Heath|East Didsbury|Manchester|Whalley Range|Wilmslow|Mellor|Disley)/g) %>",
-              "addressRegion": "Cheshire",
-              "postalCode": "<%= row.address.match(/([A-Z0-9]{3,4})\s([A-Z0-9]{3,4})/g) %>",
-              "addressCountry": "GB"
-            }
-          }
-          </script>
-
-    <%  }
-
-     } %>
-
-     <%# The homepage's upcoming fixtures, and any page that passes `jsonLd` (the event pages):
+     <%# The homepage's upcoming fixtures, and any page that passes `jsonLd` (the event and
+         club pages, /info/clubs):
          built in utils/structuredData.js. Both used to be literal JSON here, with invented
          property names and HTML escaping inside JSON, and the event block was emitted only
          when the title contained "Event", so retitling the page would have dropped it. %>

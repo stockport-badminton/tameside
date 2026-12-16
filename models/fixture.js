@@ -545,6 +545,29 @@ exports.getOutstandingFixtureId = async function(obj,done){
       ORDER BY fixture.date, fixture.id`;
   }
 
+  // A club's fixtures this season, for its /clubs/:slug page: every team of the club, home
+  // or away. Same joins and status filter as getForSitemap, so every row links to an event
+  // page that renders. Scores and team names only; no player is named. No Lewis Shield
+  // label: the cup's fixture rows include ties that may never happen, and each is also a
+  // league fixture anyway.
+  exports.getForClub = async function(clubId){
+    return withRetry(() => sql`SELECT fixture.id::int AS id, fixture.date, fixture.status,
+        fixture."homeScore", fixture."awayScore",
+        "homeTeam".name AS "homeTeam", "awayTeam".name AS "awayTeam", division.name AS "divisionName"
+      FROM fixture
+        JOIN team "homeTeam" ON fixture."homeTeam" = "homeTeam".id
+        JOIN club "homeClub" ON "homeTeam".club = "homeClub".id
+        JOIN venue ON "homeTeam".venue = venue.id
+        JOIN team "awayTeam" ON fixture."awayTeam" = "awayTeam".id
+        JOIN club "awayClub" ON "awayTeam".club = "awayClub".id
+        JOIN division ON "homeTeam".division = division.id
+        JOIN season ON (fixture.date > season."startDate" AND fixture.date < season."endDate")
+      WHERE season.name = ${seasonModel.current()}
+        AND fixture.status NOT IN ('rearranged', 'void')
+        AND ("homeClub".id = ${clubId} OR "awayClub".id = ${clubId})
+      ORDER BY fixture.date, fixture.id`);
+  }
+
   // What an event page says about a fixture beyond the fixture itself (utils/fixturePreview.js,
   // ported from Stockport's getMatchContext, 6801d52): each team's league results this season
   // before this date, their last four league meetings, and this fixture's games by type.

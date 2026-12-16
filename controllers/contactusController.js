@@ -352,7 +352,11 @@ exports.contactus_get = function(req, res,next) {
           title : "Contact Us",
           pageDescription : "Get in touch with your league representatives, or club secretaries",
           recaptcha : process.env.RECAPTCHA,
-          clubs:rows
+          clubs:rows,
+          // /contact-us?club=<id>, from a club's /clubs/:slug page: that club, preselected.
+          // Only an id that is in the list counts; anything else leaves the form as it was.
+          preselectClub: (rows || []).some(function (r) { return String(r.id) === String(req.query.club); })
+            ? String(req.query.club) : null
         });
       }
         

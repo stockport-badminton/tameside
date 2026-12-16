@@ -20,6 +20,11 @@ project, so their check holds), and `27f5a4f` (PostHog gives up quietly when a b
 serves an empty `array.js`, which would otherwise be a client-error per such visit). Not
 ours: `4b5078d`/`5379903` (HARD-50, Bootstrap 4 to 5), `1d95af2` (their card's rule number).
 
+Took 16 Dec 2026: Stockport's per-club pages (`/clubs/:slug`, `sportsClub` JSON-LD, sitemap
+and llms.txt entries). Ours add this season's fixtures and results, take the club night's
+day from the text rather than the column, and cross-link to the club's Stockport page for
+the nine clubs in both leagues (`utils/siblingLeague.js`); see CLAUDE.md, Club pages.
+
 Last reviewed 9 Dec 2026, against league-site `d1984a3`. Nothing to take now. Already ours:
 `71d3535` (an event id that isn't a number 404s; our route has been `/event/:id(\d+)` all
 along). Not ours: `d1984a3` (void fixtures in the orphan-drafts check; we have no such check

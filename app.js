@@ -690,6 +690,7 @@ app.get('/contact-us', access.public, contactus_controller.contactus_get)
 // public form needs this on its POST route *and* views/spam-fields.ejs inside its <form>.
 app.post('/contact-us', access.public, spamGate({ endpoint: '/contact-us' }), contactus_controller.validateContactUs, contactus_controller.contactus);
 app.get('/info/clubs', access.public, club_controller.club_list_detail)
+app.get('/clubs/:slug', access.public, club_controller.club_public_page)
 app.get('/rules', access.public, static_controller.rules)
 app.get('/history', access.public, static_controller.history)
 app.get('/privacy-policy', access.public, static_controller.privacy_policy)

@@ -30,6 +30,9 @@ exports.clubDetail = async function(done){
   venue."gMapUrl" as clubgmap,
   venue."address" as clubaddress,
   club."clubNightText",
+  club."clubNight",
+  venue."Lat",
+  venue."Lng",
   club."clubWebsite",
   club."matchVenue",
   teamvenue.name as teammatchvenue,
@@ -48,6 +51,35 @@ order by
 }
 
 
+
+// Every club with a public page (/clubs/:slug), one row each: the club page, the sitemap
+// and llms.txt all read this, so a listed page always renders. A club with no team in a
+// division has no page (the club table can hold rows for clubs that have left), and nor
+// does the No Club placeholder. Retried on a dead connection, like clubDetail.
+exports.getPublicClubs = async function () {
+  return withRetry(() => sql`
+    SELECT cl.id::int AS id, cl.name, cl."clubNight", cl."clubNightText", cl."clubNightCourts",
+           cl."clubWebsite", v.name AS "venueName", v.address AS "venueAddress",
+           v."gMapUrl", v."Lat", v."Lng"
+      FROM club cl
+      LEFT JOIN venue v ON v.id = cl.venue
+     WHERE cl.name <> 'No Club'
+       AND EXISTS (SELECT 1 FROM team t WHERE t.club = cl.id AND t.division IS NOT NULL)
+     ORDER BY cl.name`);
+};
+
+// A club's teams this season, with the division and the venue each plays its home matches
+// at (not always the club's own).
+exports.getTeamsForClub = async function (clubId) {
+  return withRetry(() => sql`
+    SELECT t.id::int AS id, t.name, t."matchDay", d.name AS "divisionName",
+           v.name AS "venueName", v.address AS "venueAddress", v."gMapUrl"
+      FROM team t
+      JOIN division d ON d.id = t.division
+      LEFT JOIN venue v ON v.id = t.venue
+     WHERE t.club = ${clubId}
+     ORDER BY t.name`);
+};
 
 // The club contact page (/club/:id -> views/club-contact.ejs).
 //

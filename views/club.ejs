@@ -55,13 +55,14 @@
         <div class="club-card">
           <!-- Club Header -->
           <div class="club-header">
+            <%# The name goes to the club's own page here, which is what gives those pages
+                their inbound links; the club's website is the small link beside it. %>
             <h3 class="club-name">
-              <% if (row['clubWebsite'] != ''){ %>
-                <a href="<%= row['clubWebsite'] %>" target="_blank">
-                  <%= row['name'] %> <%- icon('arrow-up-right-from-square') %>
+              <a href="<%= clubPath(row) %>"><%= row['name'] %></a>
+              <% if (row['clubWebsite'] && /^https?:\/\//i.test(row['clubWebsite'])){ %>
+                <a href="<%= row['clubWebsite'] %>" target="_blank" rel="noopener" class="small ms-1" aria-label="<%= row['name'] %> website">
+                  <%- icon('arrow-up-right-from-square') %>
                 </a>
-              <% } else { %>
-                <%= row['name'] %>
               <% } %>
             </h3>
           </div>
@@ -95,7 +96,7 @@
               </div>
               <div class="info-content">
                 <% if (row.teams.length > 1){ 
-                  for (team of row.teams){ %>
+                  for (const team of row.teams){ %>
                     <div class="team-info">
                       <strong><%= team.name %>:</strong><br />
                       <a href="<%= team.gMapURL %>" target="_blank" class="venue-link">

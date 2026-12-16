@@ -12,7 +12,8 @@ const Division = require('../models/division');
 const Club = require('../models/club');
 const seasonModel = require('../models/season');
 const robots = require('../utils/robots');
-const { absoluteUrl, eventPath, divisionSlug, divisionResultsPath, divisionTablePath } = require('../utils/siteUrl');
+const { absoluteUrl, eventPath, clubPath, clubSlug, divisionSlug, divisionResultsPath, divisionTablePath } = require('../utils/siteUrl');
+const { siblingClubPage } = require('../utils/siblingLeague');
 
 const HOUR = 'public, max-age=3600';
 
@@ -33,7 +34,7 @@ exports.robots = function (req, res) {
 //
 // Only public HTML pages. Not here, on purpose:
 //   - anything behind a login (robots.txt disallows those; listing one is a wasted crawl)
-//   - /teams, /clubs, /fixtures/*: they answer JSON
+//   - /teams, /clubs, /fixtures/*: they answer JSON (/clubs/:slug is a page, and is listed)
 //   - player stats pages: behind a login since Nov 2026, so covered by the first rule
 //   - past seasons' event pages: they 404 (getFixtureEventById's joins, models/fixture.js)
 
@@ -70,12 +71,15 @@ function localDay(date) {
 }
 
 async function sitemapPaths() {
-  const [divisions, seasons, fixtures] = await Promise.all([
+  const [divisions, seasons, fixtures, clubs] = await Promise.all([
     viaCallback(Division.getAll),
     seasonModel.getAll(),
     Fixture.getForSitemap(),
+    Club.getPublicClubs(),
   ]);
   const entries = STATIC_PATHS.map((p) => [p]);
+  // Each club's own page, from the same query the page itself uses, so a listed page renders.
+  for (const c of clubs) entries.push([clubPath(c)]);
   for (const d of divisions) {
     entries.push([divisionTablePath(d.name)], [divisionResultsPath(d.name)],
       ['/results-grid/' + divisionSlug(d.name)]);
@@ -168,10 +172,16 @@ exports.llms = async function (req, res, next) {
       '',
       'Club nights and venues, and where each team plays its matches: ' + absoluteUrl('/info/clubs'),
       '',
-      ...clubs.map((c) => '- **' + oneLine(c.name) + '**: club night ' + oneLine(c.clubNightText)
-        + (c.clubvenue ? ' at ' + oneLine(c.clubvenue) : '')
-        + (c.clubaddress ? ' (' + oneLine(c.clubaddress) + ')' : '')
-        + (c.clubWebsite ? '. Website: ' + oneLine(c.clubWebsite) : '')),
+      // Each club links to its own page (Stockport's llms.txt does the same), and says when
+      // the club also plays in the other league, which is a fact an assistant gets asked.
+      ...clubs.map((c) => {
+        const sibling = siblingClubPage(clubSlug(c.name));
+        return '- [' + oneLine(c.name) + '](' + absoluteUrl(clubPath(c)) + '): club night ' + oneLine(c.clubNightText)
+          + (c.clubvenue ? ' at ' + oneLine(c.clubvenue) : '')
+          + (c.clubaddress ? ' (' + oneLine(c.clubaddress) + ')' : '')
+          + (c.clubWebsite ? '. Website: ' + oneLine(c.clubWebsite) : '')
+          + (sibling ? '. Also plays in the ' + sibling.name + ': ' + sibling.url : '');
+      }),
       '',
       '## About the league',
       '',

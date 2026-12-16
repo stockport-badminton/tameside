@@ -1,0 +1,140 @@
+<%- include('header.ejs') %>
+<%- include('nav.ejs') %>
+<%#
+  A club's own public page: /clubs/:slug. Ported from Stockport's club-page.ejs (Dec 2026),
+  plus what theirs doesn't carry — this season's fixtures and results — because nine of our
+  clubs also have a page there and two copies of one page would compete for the same search.
+  Names no captain, secretary or player. The JSON-LD (SportsClub + breadcrumbs) is built in
+  the controller.
+%>
+<style>
+  .cp { width: 100%; max-width: 1100px; margin: 0 auto; text-align: left; }
+  .cp .breadcrumb { background: rgba(255,255,255,.85); margin-bottom: .75rem; padding: .4rem .75rem; border-radius: .35rem; }
+  .cp-hero { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: #fff; border-radius: .5rem; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .cp-hero h1 { color: #fff; font-size: 1.85rem; font-weight: 700; margin: 0 0 .35rem; }
+  .cp-hero p { margin: 0; opacity: .95; }
+  .cp-card { background: #fff; color: #212529; border-radius: .5rem; box-shadow: 0 2px 10px rgba(0,0,0,.12); padding: 1.25rem; margin-bottom: 1rem; }
+  .cp-card h2 { font-size: 1.25rem; font-weight: 600; color: #1e3c72; margin: 0 0 .75rem; }
+  .cp-card p:last-child, .cp-card table:last-child { margin-bottom: 0; }
+  .cp-score { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .cp-day { white-space: nowrap; color: #6c757d; }
+</style>
+
+<div class="container cp">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="/">Home</a></li>
+      <li class="breadcrumb-item"><a href="/info/clubs">Clubs</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><%= displayName %></li>
+    </ol>
+  </nav>
+
+  <div class="cp-hero">
+    <h1><%= displayName %></h1>
+    <p>Badminton<%= town ? ' in ' + town : '' %>, with <%= teams.length %> team<%= teams.length === 1 ? '' : 's' %> in the Tameside Badminton League.</p>
+  </div>
+
+  <div class="row">
+    <div class="col-12 col-md-6">
+      <div class="cp-card">
+        <h2>Where they play</h2>
+        <% if (club.venueName) { %><p class="mb-1"><strong><%= club.venueName %></strong></p><% } %>
+        <% if (club.venueAddress) { %><p class="mb-1"><%= club.venueAddress %></p><% } %>
+        <% if (club.gMapUrl) { %><p><a href="<%= club.gMapUrl %>" target="_blank" rel="noopener">View on Google Maps</a></p><% } %>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="cp-card">
+        <h2>When they play</h2>
+        <% if (clubNight) { %>
+          <p class="mb-1"><strong>Club night:</strong> <%= clubNight %><% if (club.clubNightCourts) { %> (<%= club.clubNightCourts %> court<%= club.clubNightCourts == 1 ? '' : 's' %>)<% } %></p>
+        <% } else { %>
+          <p class="mb-1">No regular club night listed. Contact the club to ask about playing.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <% if (teams.length) { %>
+  <div class="cp-card">
+    <h2>Teams</h2>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th scope="col">Team</th><th scope="col">Division</th><th scope="col">Match night</th><th scope="col">Home venue</th></tr></thead>
+        <tbody>
+        <% teams.forEach(function (t) { %>
+          <tr>
+            <td><%= t.name %></td>
+            <td><a href="<%= divisionTablePath(t.divisionName) %>"><%= t.divisionName %></a></td>
+            <td><%= t.matchDay || '—' %></td>
+            <td><% if (t.venueName && t.gMapUrl) { %><a href="<%= t.gMapUrl %>" target="_blank" rel="noopener"><%= t.venueName %></a><% } else { %><%= t.venueName || '—' %><% } %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <% } %>
+
+  <div class="row">
+    <div class="col-12 col-lg-6">
+      <div class="cp-card">
+        <h2>Next fixtures</h2>
+        <% if (upcoming.length) { %>
+          <table class="table table-sm">
+            <tbody>
+            <% upcoming.forEach(function (f) { %>
+              <tr>
+                <td class="cp-day"><%= f.day %></td>
+                <td><a href="<%= f.path %>"><%= f.homeTeam %> v <%= f.awayTeam %></a></td>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table>
+        <% } else { %>
+          <p>No fixtures to come this season.</p>
+        <% } %>
+      </div>
+    </div>
+    <div class="col-12 col-lg-6">
+      <div class="cp-card">
+        <h2>Recent results</h2>
+        <% if (recent.length) { %>
+          <table class="table table-sm">
+            <tbody>
+            <% recent.forEach(function (f) { %>
+              <tr>
+                <td class="cp-day"><%= f.day %></td>
+                <td><a href="<%= f.path %>"><%= f.homeTeam %> v <%= f.awayTeam %></a></td>
+                <td class="cp-score text-end"><%= f.homeScore %>–<%= f.awayScore %></td>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table>
+        <% } else { %>
+          <p>No results yet this season.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <p><a href="<%= resultsPath %>">All <%= club.name %> fixtures and results for <%= season %> &rarr;</a></p>
+
+  <div class="cp-card">
+    <h2>Get in touch</h2>
+    <p>
+      <% if (club.clubWebsite && /^https?:\/\//i.test(club.clubWebsite)) { %>
+        <a class="btn btn-primary" href="<%= club.clubWebsite %>" target="_blank" rel="noopener">Visit the <%= club.name %> website</a>
+      <% } %>
+      <a class="btn btn-outline-primary" href="/contact-us?club=<%= club.id %>">Contact the club via the league</a>
+    </p>
+    <% if (sibling) { %>
+      <p class="mt-3 mb-0"><%= club.name %> also plays in the <a href="<%= sibling.url %>"><%= sibling.name %></a>.</p>
+    <% } %>
+  </div>
+
+  <p><a href="/info/clubs">&larr; All clubs in the league</a></p>
+</div>
+
+<%- include('footer.ejs') %>
+</body>
+</html>

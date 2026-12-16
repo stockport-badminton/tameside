@@ -361,6 +361,37 @@ team-strength run's nameless `public` block (`TeamStrength.forecastFor`).
 - Dates are `utils/ukDate.js`: by hand, in Europe/London. `fixture.date` is UK midnight, so
   a summer fixture read with the server's clock is the evening before.
 
+### Club pages (`/clubs/:slug`)
+
+One public page per club (Dec 2026, ported from Stockport's `club_public_page`):
+`controllers/club_controller.js` `club_public_page`, `views/club-page.ejs`. Venue, club
+night, the club's teams here, this season's next fixtures and recent results (each to its
+event page), a link to `/contact-us?club=<id>` (preselects the club) and the club's website.
+`/info/clubs` links each name to it; the sitemap and `/llms.txt` list every one.
+
+- **Why:** `/info/clubs` was our busiest page in search (1,522 impressions in 90 days,
+  mostly "badminton clubs near me") at 3.2% click-through, and one URL can't answer twelve
+  local intents. Club names are searched too.
+- **Nine of our twelve clubs also have a page on Stockport's site**, which already ranks for
+  their names, and two near-identical pages for one club means Google shows one. So ours is
+  about the club **in this league** (fixtures and results, which theirs doesn't carry), and
+  links to the club's Stockport page, which links back. The list is
+  `utils/siblingLeague.js`, by slug (`clubSlug` is a port of theirs, so slugs match); a club
+  joining or leaving the other league means editing it. Hyde, Manchester Edgeley and Medlock
+  are ours alone, and are where the pages are a clear gain.
+- **`clubPath()` (`utils/siteUrl.js`) is the one builder** of the URL, like `eventPath`.
+  `Club.getPublicClubs` is the one list (clubs with a team in a division, minus No Club), read
+  by the page, the sitemap and nothing else that could disagree.
+- **The SportsClub JSON-LD is `utils/structuredData.js` `sportsClub`**, on the club page and
+  once per club on `/info/clubs`. It replaced literal JSON in `header.ejs` that hardcoded
+  "Cheshire", picked the town from a list of Stockport's towns, put the club's website in
+  `url` and leaked `row` as a global. **The club night's day comes from the text, not the
+  `clubNight` column** (Stockport's order is the other way): Edgeley's column says Sun and its
+  text "Thursday 8pm", and markup must agree with what the page shows.
+- Names no captain, secretary or player. No Lewis Shield label on fixtures: the cup's rows
+  include ties that may never happen, and each is a league fixture anyway.
+- `test/integration/club-pages.test.js`, `test/structured-data.test.js`.
+
 ### Absolute URLs — never from `req.headers.host`
 
 `utils/siteUrl.js` owns the site's public address. Anything that must be absolute — links
@@ -425,7 +456,7 @@ indexable; everything public is both.**
 - **It replaced a 3,548-line copied per-bot blocklist that disallowed CCBot** (Common Crawl,
   a main AI training corpus). The AI crawlers are now named in the one `*` group on
   purpose. Don't bring a blocklist back: the bots that matter ignore it.
-- **The sitemap lists public HTML pages only.** Not `/teams`, `/clubs`, `/team/:id`
+- **The sitemap lists public HTML pages only**, club pages included. Not `/teams`, `/clubs` (JSON), `/team/:id`
   or `/player/:id` (they answer JSON; `/fixtures/*` did too, and now 301s to `/results/*`), not player stats pages (a page per
   named person isn't something to push at crawlers), not past seasons' events (they 404).
   `Fixture.getForSitemap` uses the event page's own inner joins, so a listed event renders.

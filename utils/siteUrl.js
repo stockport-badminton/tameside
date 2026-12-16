@@ -88,6 +88,23 @@ function eventPath(fixture) {
   return '/event/' + fixture.id + '/' + encodeURIComponent(slug).replace(/%2F/g, '-');
 }
 
+// A club's own public page, /clubs/<slug> (Stockport's utils/canonical.js clubSlug and
+// clubPath). Punctuation is dropped rather than hyphenated, so "G.H.A.P" is `ghap`. Built
+// in one place because the /info/clubs link, the sitemap entry, llms.txt and the `url` in
+// the club's SportsClub markup must not disagree. The slugs match Stockport's for the clubs
+// that play in both leagues, which is what lets utils/siblingLeague.js link across.
+function clubSlug(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/[\s-]+/g, '-');
+}
+
+function clubPath(club) {
+  return '/clubs/' + clubSlug(club && club.name);
+}
+
 // A division's results and table pages: /results/Division-2, /tables/Division-2, and
 // /tables/Division-2/20242025 for an archived season. The name with its spaces hyphenated,
 // because that is what Division.getIdByURLParam and getLeagueTable turn back into a name.
@@ -121,5 +138,5 @@ function hyphenatedDivisionPath(originalUrl) {
 
 module.exports = {
   siteUrl, absoluteUrl, canonicalFor, eventPath, divisionSlug, divisionResultsPath, divisionTablePath,
-  hyphenatedDivisionPath, DEFAULT_SITE_URL,
+  hyphenatedDivisionPath, clubSlug, clubPath, DEFAULT_SITE_URL,
 };

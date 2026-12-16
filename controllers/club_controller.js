@@ -5,6 +5,13 @@ var Team = require('../models/teams');
 // a 404 to a club id (see utils/render404.js).
 const render404 = require('../utils/render404');
 require('dotenv').config()
+const SD = require('../utils/structuredData');
+const Fixture = require('../models/fixture');
+const { clubSlug, clubPath, eventPath, divisionTablePath } = require('../utils/siteUrl');
+const { clubNightText } = require('../utils/clubNight');
+const { siblingClubPage } = require('../utils/siblingLeague');
+const { shortDate, isoDay } = require('../utils/ukDate');
+const seasonModel = require('../models/season');
 
 
 // Display list of all Clubs
@@ -55,6 +62,9 @@ exports.club_list_detail = function(req, res, next) {
                 newClubElem.gMapUrl = row.clubgmap
                 newClubElem.address = row.clubaddress
                 newClubElem.clubNightText = row.clubNightText
+                newClubElem.clubNight = row.clubNight
+                newClubElem.Lat = row.Lat
+                newClubElem.Lng = row.Lng
                 newClubElem.clubWebsite = row.clubWebsite
                 newClubElem.teams = []
                 teamElem = {}
@@ -86,6 +96,11 @@ exports.club_list_detail = function(req, res, next) {
                  metaDescription : "Where and when to play badminton: club nights, venues and match nights for "
                    + newClubArray.map(function (c) { return c.name; }).filter(Boolean).join(', ') + '.',
                  result: newClubArray,
+                 // One SportsClub per club, each naming its own /clubs/ page as its url.
+                 // This was literal JSON in header.ejs keyed off this page's title.
+                 jsonLd: newClubArray.filter(function (c) { return c.name !== 'No Club'; })
+                   .map(function (c) { return SD.jsonLd(SD.sportsClub(c)); }),
+                 clubPath: clubPath,
                  error: false,
                  recaptcha : process.env.RECAPTCHA,
                  mapsApiKey: process.env.GMAPSAPIKEY,
@@ -204,4 +219,89 @@ exports.admin_club_update = async function(req, res, next) {
     await updateClubP(req.body.name, req.body.venue, req.params.id);
     res.redirect('/admin/clubs');
   } catch (err) { next(err); }
+};
+
+// GET /clubs/:slug — a club's own public page (ported from Stockport's club_public_page,
+// Dec 2026).
+//
+// Why: Search Console's busiest page here is /info/clubs (1,522 impressions in 90 days to
+// Dec 2026, mostly "badminton clubs near me" and the like, at 3.2% click-through), and one
+// URL carrying twelve clubs can't answer twelve local intents. Club names are searched too
+// ("manchester edgeley badminton club", 45 impressions at position 9 for /info/clubs).
+//
+// Nine of the twelve clubs also have a page on Stockport's site, which already ranks for
+// their names. So this page is about the club IN THIS LEAGUE — its teams here and this
+// season's fixtures and results, which Stockport's page doesn't carry — and links to the
+// club's Stockport page (utils/siblingLeague.js), which links back. No captain, secretary or
+// player is named: contact goes through the league's form.
+
+const RECENT_RESULTS = 6;
+const NEXT_FIXTURES = 6;
+
+function seasonLabel(name) {
+  const s = String(name || '');
+  return /^\d{8}$/.test(s) ? s.slice(0, 4) + '/' + s.slice(6) : s;
+}
+
+exports.club_public_page = async function (req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').toLowerCase();
+    const clubs = await Club.getPublicClubs();
+    const club = clubs.find(function (c) { return clubSlug(c.name) === slug; });
+    if (!club) return render404(req, res);
+
+    const [teams, fixtures] = await Promise.all([
+      Club.getTeamsForClub(club.id),
+      Fixture.getForClub(club.id),
+    ]);
+
+    const today = isoDay(new Date());
+    const played = fixtures.filter(function (f) {
+      return (f.status === 'complete' || f.status === 'conceded') && f.homeScore != null;
+    });
+    const upcoming = fixtures.filter(function (f) {
+      return (f.status === 'outstanding' || f.status === 'rearranging') && isoDay(f.date) >= today;
+    });
+    const link = function (f) {
+      return Object.assign({}, f, { path: eventPath(f), day: shortDate(f.date) });
+    };
+
+    const displayName = /badminton/i.test(club.name) ? club.name : club.name + ' Badminton Club';
+    const address = SD.parseUkAddress(club.venueAddress);
+    const town = address && address.addressLocality;
+    const night = clubNightText(club.clubNightText);
+
+    res.render('club-page', {
+      static_path: '/static',
+      title: displayName,
+      pageDescription: displayName,
+      // Club and town first: the town is the half of "badminton club near me" the single
+      // clubs page could never say.
+      documentTitle: displayName + (town ? ', ' + town : '') + ' | ' + SD.LEAGUE_NAME,
+      metaDescription: displayName + (town ? ' in ' + town : '')
+        + (night ? ': club night ' + night + (club.venueName ? ' at ' + club.venueName : '') : '')
+        + '. Its teams in the ' + SD.LEAGUE_NAME + ', with this season\'s fixtures and results.',
+      club: club,
+      teams: teams,
+      displayName: displayName,
+      town: town,
+      clubNight: night,
+      recent: played.slice(-RECENT_RESULTS).reverse().map(link),
+      upcoming: upcoming.slice(0, NEXT_FIXTURES).map(link),
+      season: seasonLabel(seasonModel.current()),
+      resultsPath: '/results/All/club-' + encodeURIComponent(club.name),
+      divisionTablePath: divisionTablePath,
+      sibling: siblingClubPage(slug),
+      jsonLd: [
+        SD.jsonLd(SD.sportsClub(club)),
+        SD.jsonLd(SD.breadcrumbs([
+          { name: 'Home', path: '/' },
+          { name: 'Clubs', path: '/info/clubs' },
+          { name: displayName, path: clubPath(club) },
+        ])),
+      ],
+    });
+  } catch (err) {
+    next(err);
+  }
 };
