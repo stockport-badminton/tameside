@@ -58,6 +58,12 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
+**Landed 16 Dec 2026: a local database** ([BL-06](done/BL-06-local-database.md), with
+Stockport's HARD-13 as its last task). `npm run dev:local` and `tools/local-db.sh site` run on a
+scrubbed copy, Playwright runs there, local mail reaches only the results mailbox's aliases,
+and a development server refuses to start on production without
+`ALLOW_PRODUCTION_DB=i-know-what-i-am-doing`.
+
 **Landed 1 Dec 2026: CSP enforced** (row 2, Stockport's HARD-12). `CSP_ENFORCE=true` from
 revision `tameside-site-00389-wt6`, after a report-only week from 24 Nov: 17 reports, none
 from our own code (one Sentry `blob:` worker, allowed 24 Nov; two sourceless `wasm-eval`
@@ -74,12 +80,6 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 | — | OCR for the v2 scorecard | [BL-05](BL-05-ocr-scorecard-v2.md) | Ours alone. Waits on the committee adopting the card (sent to captains 16 Nov 2026). The A/B write-in box is done (v2.1); a printed version mark is still worth asking for before printing — see the brief. |
 | — | `/sign-s3` lets the client choose the key | [BL-02](BL-02-sign-s3-server-keys.md) | Parked 30 Oct 2026. |
 | — | Build social cards from layers | [BL-03](BL-03-social-card-layers.md) | Parked 2 Oct 2026. |
-
-## Christmas break (matches thin out for a fortnight)
-
-| What | Brief | Different here |
-|---|---|---|
-| A local database, and the site in Docker beside it | [BL-06](BL-06-local-database.md) | We have **no** local DB and no baseline schema (ours was cloned from Stockport's), so it starts from a cleaned `pg_dump` of production. Six tasks; the dev-mode guard (their HARD-13) is the last, and can wait for the off-season. Raised 25 Nov 2026. |
 
 ## Off-season (before the June 2027 rollover)
 

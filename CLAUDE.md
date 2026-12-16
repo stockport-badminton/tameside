@@ -9,7 +9,7 @@ Badminton league management website for the Tameside Badminton League (tameside-
 ## Commands
 
 ```bash
-npm run dev        # Start with nodemon (auto-reload), listens on PORT 8080
+npm run dev        # Start with nodemon (auto-reload), PORT 8080. Refuses production: see below
 npm start          # Production start (node server.js)
 ```
 
@@ -41,6 +41,14 @@ the same preload with `local.env` and `.env` mounted read-only, never built in. 
 every time (~45s cached). Use it for what only the container has: the card fonts, ffmpeg,
 sharp's linux binaries. `down` stops it with the database.
 
+**A development server refuses to start on production** (BL-06 task 6, Stockport's
+HARD-13): `server.js` runs `utils/devDatabaseGuard.js` before `app.js` loads, so a plain
+`npm run dev` now exits with directions to `dev:local`. "Production" means "not the local
+copy" (`utils/localDatabase.js`, shared with `db_connect`). The override is
+`ALLOW_PRODUCTION_DB=i-know-what-i-am-doing`, announced in a banner; the demo-video
+recorder passes it, since filming the real league is its point. The tools are not guarded:
+they start no server and exist to work on production.
+
 **Outside production, `utils/mailer.js` sends only to the results mailbox and its
 `+aliases`** (`LOCAL_RECIPIENT`); any other recipient, Bcc and forwards included, is refused
 with the address named. Off under `NODE_ENV=production` and `test`; an unset `NODE_ENV`
@@ -49,9 +57,10 @@ The scrubbed copy's addresses are all aliases and the dev-mode mock logs in as
 `+devuser`, so local mail arrives in the results inbox saying who it was for.
 `test/local-mail-guard.test.js`.
 
-**A local database exists, opt in** (BL-06, Nov 2026). `utils/db_connect.js` honours
-`LOCAL_DATABASE_URL` only when `NODE_ENV !== 'production'`; unset, everything still talks to
-production; Playwright (below) is the exception, on the copy since BL-06 task 5. `load` reads production with
+**A local database exists** (BL-06, Nov–Dec 2026). `utils/db_connect.js` honours
+`LOCAL_DATABASE_URL` only when `NODE_ENV !== 'production'`; unset, a process talks to
+production, which the tools mean to and a development server now refuses to (above).
+Playwright (below) runs on the copy. `load` reads production with
 `pg_dump` (through the container's own, via the session pooler) and rebuilds the copy from
 scratch: mail, session, push and contact-form tables come across empty, and every address
 becomes a plus-alias of the results mailbox (`tameside.badders.results+firstnamelastname@`,
@@ -187,7 +196,7 @@ Manager, by choice); change it with `--update-env-vars`, never `--set-env-vars`.
 - **Auth0** (`stockport-badminton.eu.auth0.com`) via `passport-auth0`. Login at `/login`, callback at `/callback`, logout at `/logout`.
 - **Session**: `express-session` with cookie name `__session`.
 - **Protected routes**: wrapped with `secured()` middleware — checks `req.isAuthenticated()`, redirects to `/login` if not.
-- **Local dev bypass**: `middleware/devMode.js` injects a mock **superadmin** `req.user` when `DEV_MODE=true` and `NODE_ENV !== 'production'`, so admin/superadmin routes can be exercised locally without a real Auth0 login. No-op in the deployed image, which sets `ENV NODE_ENV=production` in the `Dockerfile` — note Cloud Run does **not** set `NODE_ENV` itself (only the buildpack path does, and this project builds from a Dockerfile), so that ENV line is what keeps the bypass off in production. Run locally with `DEV_MODE=true NODE_ENV=development npm run dev`.
+- **Local dev bypass**: `middleware/devMode.js` injects a mock **superadmin** `req.user` when `DEV_MODE=true` and `NODE_ENV !== 'production'`, so admin/superadmin routes can be exercised locally without a real Auth0 login. No-op in the deployed image, which sets `ENV NODE_ENV=production` in the `Dockerfile` — note Cloud Run does **not** set `NODE_ENV` itself (only the buildpack path does, and this project builds from a Dockerfile), so that ENV line is what keeps the bypass off in production. Run locally with `npm run dev:local` (on the local copy; `DEV_MODE=true` is in `local.env`).
   `DEV_ROLE` / `DEV_CLUB` / `DEV_STATS` override the mock's claims —
   `DEV_ROLE=admin DEV_CLUB=Hyde` gives a club-scoped admin, `DEV_ROLE=none` an
   ordinary logged-in user. Use them: the admin branch is a materially different

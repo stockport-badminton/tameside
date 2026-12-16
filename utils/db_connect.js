@@ -76,7 +76,7 @@ const MAX_PIPELINE = 0
 // NODE_ENV=production. Unset, which is the default everywhere, this is production exactly
 // as before. Locally there is no TLS, hence ssl off for that URL.
 const PRODUCTION_HOST = 'aws-0-eu-west-2.pooler.supabase.com'
-const LOCAL_URL = process.env.NODE_ENV !== 'production' ? process.env.LOCAL_DATABASE_URL : undefined
+const LOCAL_URL = require('./localDatabase').localDatabaseUrl(process.env)
 const IS_LOCAL = !!LOCAL_URL
 const CONNECTION = IS_LOCAL
   ? LOCAL_URL

@@ -92,7 +92,21 @@ could be one on production). Before switching, 72 of 72 passed against productio
 database. The read-only guard is kept, for repeatable runs rather than to protect
 production. The demo-video recorder stays on production on purpose (its README says why).
 
-**Left:** task 6, the guard.
+**Task 6 done, 16 Dec 2026: all of BL-06 has landed.** `server.js` refuses to start a
+development server on production (`utils/devDatabaseGuard.js`, Stockport's HARD-13 port,
+same override: `ALLOW_PRODUCTION_DB=i-know-what-i-am-doing`, announced in a banner when it
+is doing something). It runs before `app.js` loads, so nothing has connected. Differences:
+
+- **"Production" is "not local"**, not a host match: `utils/db_connect.js` always connects
+  to production unless `LOCAL_DATABASE_URL` is honoured. That rule moved to
+  `utils/localDatabase.js` so the guard can ask it without loading the `postgres` driver
+  ahead of `instrument.js`.
+- **Only the server is guarded**, as Stockport's. The rehearsal, migration and re-rate tools
+  exist to work on production and start no server, so they need no override; the
+  demo-video recorder starts one, and passes it.
+- Checked: a plain `npm run dev` start is refused; `dev:local`, Playwright and the site
+  container start; the override starts with its banner. `test/dev-database-guard.test.js`
+  starts `server.js` and asserts it exits before anything loads.
 
 ## Spike, 26 Nov 2026 (schema only, no rows)
 

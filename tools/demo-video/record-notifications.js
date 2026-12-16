@@ -62,8 +62,12 @@ async function demoData() {
 
 // An anonymous local server: no DEV_MODE (so no mock superadmin, and no Admin menu in the
 // shot), the service worker on, and no VAPID private key, so it could not send even if asked.
+// On production on purpose (the video shows the real league), hence the override that
+// server.js's dev-database guard asks for (utils/devDatabaseGuard.js).
 async function startServer() {
-  const env = { ...process.env, PORT: String(PORT), NODE_ENV: 'development', SW_ENABLE: 'true', VAPID_PRIVATE_KEY: '' };
+  const env = { ...process.env, PORT: String(PORT), NODE_ENV: 'development', SW_ENABLE: 'true', VAPID_PRIVATE_KEY: '',
+    ALLOW_PRODUCTION_DB: 'i-know-what-i-am-doing' };
+  delete env.LOCAL_DATABASE_URL;
   delete env.DEV_MODE;
   const srv = spawn('node', ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'inherit'] });
   for (let i = 0; i < 60; i++) {
