@@ -526,6 +526,7 @@ var strategy = new Auth0Strategy(
 let static_controller = require(__dirname + '/controllers/staticPagesController');
 let team_controller = require(__dirname + '/controllers/teamController');
 let fixture_controller = require(__dirname + '/controllers/fixtureController');
+const fixturesApiController = require(__dirname + '/controllers/fixturesApiController');
 let league_controller = require(__dirname + '/controllers/leagueController');
 let club_controller = require(__dirname + '/controllers/club_controller');
 let contactus_controller = require(__dirname + '/controllers/contactusController');
@@ -727,15 +728,15 @@ app.get('/fixture-players/*', access.memberThen('own club, or superadmin'), fixt
 app.post('/fixture/reminder', access.superadmin, fixture_controller.fixture_reminder_post);
 
 
-// /fixtures used to answer the raw fixture rows as JSON — every line-up's player ids,
-// public — and nothing read it. The results page lists upcoming fixtures too, so
-// old links (the homepage's "All fixtures", the result-published email) go there.
-function redirectFixturesToResults(req, res) {
+// /fixtures/* is the public JSON feed club websites read (Hyde's site, the Remnants
+// calendars): fixtures and results, no player fields, any season we hold. See
+// controllers/fixturesApiController.js. Bare /fixtures is the old homepage link and goes
+// to the results page.
+app.get('/fixtures', access.public, (req, res) => {
   const rest = req.originalUrl.slice('/fixtures'.length);
-  res.redirect(301, '/results' + (rest === '' || rest.startsWith('?') ? '/All' + rest : rest));
-}
-app.get('/fixtures', access.public, redirectFixturesToResults);
-app.get('/fixtures/*', access.public, redirectFixturesToResults);
+  res.redirect(301, '/results/All' + rest);
+});
+app.get('/fixtures/*', access.public, fixturesApiController.fixtures_json);
 // The spaced spelling of a division 301s to the hyphenated one (utils/siteUrl.js).
 function redirectSpacedDivision(req, res, next) {
   const target = siteUrlHelpers.hyphenatedDivisionPath(req.originalUrl);

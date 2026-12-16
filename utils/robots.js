@@ -31,6 +31,7 @@ const EXTRA_DISALLOW = [
   ['/callback', 'Auth0 returns here'],
   ['/logout', 'ends a session'],
   ['/api/', 'JSON for the pages\' own scripts, not pages'],
+  ['/fixtures/', 'JSON feed for club websites; /results/* is the page'],
 ];
 
 // Named on purpose, so it is obvious from the file that they are welcome. They share the

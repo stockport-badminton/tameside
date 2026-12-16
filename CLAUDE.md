@@ -457,13 +457,27 @@ indexable; everything public is both.**
   a main AI training corpus). The AI crawlers are now named in the one `*` group on
   purpose. Don't bring a blocklist back: the bots that matter ignore it.
 - **The sitemap lists public HTML pages only**, club pages included. Not `/teams`, `/clubs` (JSON), `/team/:id`
-  or `/player/:id` (they answer JSON; `/fixtures/*` did too, and now 301s to `/results/*`), not player stats pages (a page per
+  or `/player/:id` (they answer JSON, as does `/fixtures/*`, the club-site feed below), not player stats pages (a page per
   named person isn't something to push at crawlers), not past seasons' events (they 404).
   `Fixture.getForSitemap` uses the event page's own inner joins, so a listed event renders.
 - **`eventPath()` (`utils/siteUrl.js`) is the one builder of `/event/…` URLs**: homepage
   link, SportsEvent markup, sitemap. Three spellings would be three URLs for one page.
 - **`/llms.txt`** (llmstxt.org) is built from `Club.clubDetail`, the same query as
   `/info/clubs`, so club nights and venues can't drift. Keep it to facts the data holds.
+
+### Public fixtures feed (`/fixtures/*`)
+
+**Club websites read it**: Hyde's (`~/hydewebsite`, `scripts/scrape-fixtures.mjs`) and the
+Remnants calendars (`~/remnants-badminton`, `scripts/build-calendars.mjs`) fetch
+`/fixtures/club-Hyde` daily, as they do Stockport's. It is `controllers/fixturesApiController.js`:
+filters `club-`, `team-`, a division, `season-YYYYYYYY` (or `?season=`) for any season with a
+snapshot, CORS open, cached ten minutes. **The fields are an allowlist (`FIELDS`) and hold no
+player**; it used to send whole rows with every line-up's player ids.
+
+- **On 11 Dec 2026 it was turned into a redirect because "nothing read it"**, and both sites
+  froze for five days. Their jobs log the failure and keep old data, so they stay green. Before
+  changing a public JSON route, grep the sibling repos in `~` for its URL.
+- An unknown season is a 404, never the current season's rows. `test/integration/fixtures-feed.test.js`.
 
 ### Static assets and caching
 

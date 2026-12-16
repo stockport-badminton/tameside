@@ -240,6 +240,7 @@ exports.getFixtureDetails = async function(searchObj, done){
       "awayTeam".name as "awayTeam",
       "awayClub".name as "awayClub",
       "homeTeam".division as division,
+      division.name as "divisionName",
       division.rank,
       venue."address" as "venueName",
       venue."gMapUrl" as "venueLink",
