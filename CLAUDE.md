@@ -2198,17 +2198,24 @@ and after any change to extraction or matching; every number below came from it.
 scripts are committed (Dec 2026, as Stockport's `tools/scorecard-bench/`); their data is in
 the gitignored `generated/`, because it holds player names. Its README says how to rebuild it.
 
-| | before | after |
-|---|---|---|
-| games right / filled in wrong but valid | 63% / 906 | 74% / 606 |
-| both teams right (live / rosters at the time) | 63% / 69% | 79% / 86% |
-| players per event right / wrong | 5239 / 2093 | 6449 / 987 |
-| date right | 226 | 242 |
+| | Oct 2026 before | after | Dec 2026 (row labels) |
+|---|---|---|---|
+| games right / filled in wrong but valid | 63% / 906 | 74% / 606 | 75.3% / 573 |
+| both teams right (live / rosters at the time) | 63% / 69% | 79% / 86% | unchanged |
+| players per event right / wrong | 5239 / 2093 | 6449 / 987 | 6489 / 957 |
+| date right | 226 | 242 | unchanged |
 
 - **Score lines are aligned over the whole Points column** (`alignScoreLines`), not cut
   per printed label: handwriting sits ±¼ row from its label and whole columns drift up to
   0.8 row, so per-label bands caught the next event's game. That was 55% of the
   plausible-but-wrong scores.
+- **An unread event-row label is placed where it is printed** (`fitEventRows`, Stockport's
+  HARD-54 in our card's terms, Dec 2026). Events go to rows in reading order, so one missing
+  label shifted every later event, and a stray one the other way: 9 of 313 cards, 22 of 126
+  games right. The grid is fitted from the labels read, by spacing and type order; those
+  cards now get 78, and no other card changes. Their HARD-52/53 don't apply: our tolerances
+  scale with the row pitch, and no card is refused for an unread corner word. Unread
+  Home/Away headers (85 cards) cost nothing: the midpoint fallback is within 4% of the split.
 - **Slots are chosen by every event, then ordered to reproduce the card's pairings**
   (`SLOT_EVENTS` mirrors the form's step list — home and away differ for Open C/D). The
   form records events FROM the slots, so a right player in the wrong slot is recorded in

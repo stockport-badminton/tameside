@@ -58,6 +58,13 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
+Reviewed 17 Dec 2026, against league-site `b41ffbd`. Took HARD-54 (`ecd91bf`) in our
+card's terms: an unread event-row label is placed where it is printed (`fitEventRows`; 9 of
+313 cards, 22 of 126 games right before, 78 after). Not ours: HARD-52 (`00f77d2`, our
+tolerances scale with the row pitch, not pixels) and HARD-53 (`eb35421`, we refuse no card
+for an unread corner word; Home/Away misses cost nothing, measured). `b41ffbd` is their half
+of the club-page cross-links.
+
 **Landed 17 Dec 2026: weekly rating snapshots** (Stockport's `88de0ee`, `3dbfd9e`,
 `f9e1ac0`, `d02a3c0`, their migration 038 as `migrations/strength-week.sql`). The points
 rating each Monday, charted beside the ELO and shown on the stats pages for a superadmin, and

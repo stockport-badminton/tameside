@@ -282,6 +282,73 @@ function alignScoreLines(toks, rowAnchors, resultAnchor, ptsLo, ptsHi) {
   return best.assign;
 }
 
+// The nine event rows, fitted from whichever printed labels were read (Stockport's HARD-54,
+// in our card's terms). Events are assigned to rows in reading order, so one unread label
+// used to shift every later event onto the wrong row, and a stray one did the same the
+// other way. Measured Dec 2026 over 313 cached cards: 9 read other than nine labels (5, 7,
+// 8 or 10) and scored 22 of 126 games right; fitted, 78, no other card changed.
+//
+// The rows are printed evenly spaced in a known order of types, so: try every pair of read
+// labels as two rows of matching type, keep the grid that the most labels agree with (within
+// a fifth of a row, type matching), drop labels that fit nowhere, and place a missing row
+// by interpolating between the read rows either side (photos are tilted and in perspective;
+// a single straight-line grid is only the fallback at the ends). A card that read all nine
+// in order is returned untouched. Fewer than four agreeing labels: left as read.
+const ROW_TYPES = ['M', 'L', 'M', 'X', 'X', 'X', 'X', 'M', 'M']; // Open/Men's, Ladies, Mixed
+const ROW_TOL = 0.2;
+const rowType = (t) => (/^ladies$/i.test(t) ? 'L' : /^mixed$/i.test(t) ? 'X' : 'M');
+
+function fitEventRows(cands) {
+  const types = cands.map((c) => rowType(c.t));
+  if (cands.length === 9 && types.every((t, i) => t === ROW_TYPES[i])) return cands;
+  if (cands.length < 2) return cands;
+
+  let best = null;
+  for (let i = 0; i < cands.length; i++) {
+    for (let j = i + 1; j < cands.length; j++) {
+      for (let ki = 0; ki < 9; ki++) {
+        if (ROW_TYPES[ki] !== types[i]) continue;
+        for (let kj = ki + 1; kj < 9; kj++) {
+          if (ROW_TYPES[kj] !== types[j]) continue;
+          const pitch = (cands[j].cy - cands[i].cy) / (kj - ki);
+          if (!(pitch > 0)) continue;
+          const y0 = cands[i].cy - ki * pitch;
+          const slot = new Array(9).fill(null);
+          cands.forEach((c, n) => {
+            const k = Math.round((c.cy - y0) / pitch);
+            if (k < 0 || k > 8 || ROW_TYPES[k] !== types[n]) return;
+            const off = Math.abs(c.cy - (y0 + k * pitch)) / pitch;
+            if (off <= ROW_TOL && (!slot[k] || off < slot[k].off)) slot[k] = { c, off };
+          });
+          const fits = slot.filter(Boolean);
+          const err = fits.reduce((s, x) => s + x.off, 0);
+          if (!best || fits.length > best.n || (fits.length === best.n && err < best.err)) {
+            best = { n: fits.length, err, pitch, found: slot.map((s) => (s ? s.c : null)) };
+          }
+        }
+      }
+    }
+  }
+  if (!best || best.n < 4) return cands;
+
+  const { found, pitch } = best;
+  const read = found.map((f, k) => (f ? k : -1)).filter((k) => k >= 0);
+  const h = found[read[0]].y1 - found[read[0]].y0;
+  return found.map((f, k) => {
+    if (f) return f;
+    const lo = read.filter((x) => x < k).pop();
+    const hi = read.find((x) => x > k);
+    const cy = lo != null && hi != null
+      ? found[lo].cy + ((found[hi].cy - found[lo].cy) * (k - lo)) / (hi - lo)
+      : found[lo != null ? lo : hi].cy + (k - (lo != null ? lo : hi)) * pitch;
+    const ref = found[lo != null ? lo : hi];
+    return {
+      t: { M: 'Open', L: 'Ladies', X: 'Mixed' }[ROW_TYPES[k]], placed: true,
+      cx: ref.cx, cy, x0: ref.x0, x1: ref.x1, y0: cy - h / 2, y1: cy + h / 2,
+    };
+  });
+}
+
 function extractScorecard(resp) {
   const warnings = [];
   const { tokens: toks, rotationDegrees } = normaliseOrientation(resp);
@@ -312,9 +379,11 @@ function extractScorecard(resp) {
   // Row anchors: the 9 printed event labels down the Events column. Older
   // cards print "Open A-D", the current revision prints "Men's A-D" — accept
   // both (Vision emits "Men's" as a single token).
-  const rowAnchors = toks
+  const rowAnchors = fitEventRows(toks
     .filter((w) => /^(Open|Ladies|Mixed|Men'?s)$/i.test(w.t) && w.cx < eventsRight)
-    .sort((a, b) => a.cy - b.cy);
+    .sort((a, b) => a.cy - b.cy));
+  const placed = rowAnchors.filter((r) => r.placed).length;
+  if (placed) warnings.push(`${placed} event-row label${placed > 1 ? 's' : ''} not read; placed where printed.`);
   if (rowAnchors.length !== 9) {
     warnings.push(`Expected 9 event-row anchors, found ${rowAnchors.length} — extraction may be incomplete.`);
   }

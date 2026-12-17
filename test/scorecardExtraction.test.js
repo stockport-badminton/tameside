@@ -55,6 +55,47 @@ describe('extractScorecard — a 0 read as a letter', () => {
   });
 });
 
+describe('extractScorecard — an event-row label not read, or one too many', () => {
+  // Events are assigned to rows in reading order, so one missing label used to shift every
+  // later event onto the wrong row. Fixture 108 reads all nine; take them away one at a time.
+  const isRowLabel = (w) => /^(Open|Ladies|Mixed|Men'?s)$/i.test(w.description);
+  const rowLabels = (v) => v.textAnnotations.slice(1).filter(isRowLabel)
+    .sort((a, b) => a.boundingPoly.vertices[0].y - b.boundingPoly.vertices[0].y);
+  const whole = extractScorecard(fixture('108'));
+
+  for (let k = 0; k < 9; k++) {
+    it(`places ${EVENT_NAMES[k]}'s label where it is printed when it is not read`, () => {
+      const v = fixture('108');
+      const gone = rowLabels(v)[k];
+      v.textAnnotations = v.textAnnotations.filter((w) => w !== gone);
+      const d = extractScorecard(v);
+      assert.deepStrictEqual(d.games, whole.games);
+      assert.ok(d.warnings.includes('1 event-row label not read; placed where printed.'), d.warnings.join('; '));
+    });
+  }
+
+  it('places two unread labels, first and last', () => {
+    const v = fixture('108');
+    const labels = rowLabels(v);
+    v.textAnnotations = v.textAnnotations.filter((w) => w !== labels[0] && w !== labels[8]);
+    assert.deepStrictEqual(extractScorecard(v).games, whole.games);
+  });
+
+  it('ignores a stray label between two rows', () => {
+    // A "Mixed" in the events column half a row below Ladies, e.g. a handwritten note.
+    const v = fixture('108');
+    const ladies = rowLabels(v)[1];
+    const dy = 40;
+    v.textAnnotations.push({
+      description: 'Mixed',
+      boundingPoly: { vertices: ladies.boundingPoly.vertices.map((p) => ({ x: p.x, y: p.y + dy })) },
+    });
+    const d = extractScorecard(v);
+    assert.deepStrictEqual(d.games, whole.games);
+    assert.deepStrictEqual(d.warnings, []);
+  });
+});
+
 describe('extractScorecard — fixture 108 (upright card)', () => {
   const d = extractScorecard(fixture('108'));
 
