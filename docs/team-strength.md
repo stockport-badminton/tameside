@@ -125,10 +125,40 @@ over-compensates somewhat on 2026/27 (64% on 47 fixtures, about two standard err
 tuning season says it is right; re-measure at the end of the season. The margin's 50% and
 90% bands hold 49% and 89-91% of results from the usual sides.
 
+## Weekly snapshots
+
+The rating is a fit to the whole history at a date, so unlike the ELO it leaves no history in
+the game rows. `strength_week` (`migrations/strength-week.sql`) keeps one each Monday: the fit
+to every game **before** that Monday, so a past week is never revised with hindsight. Only
+Mondays with a game in the week before are kept, so summers have none. Ported from
+Stockport's `88de0ee`, `3dbfd9e`, `f9e1ac0` and `d02a3c0` (Dec 2026).
+
+- **The nightly run refreshes the last four Mondays** after storing itself, refitting any
+  that is missing or whose fit would now see a different number of games (a late result).
+  A snapshot failure is logged and reported in the run's JSON (`weeks.error`); the run is
+  still stored.
+- **`tools/strength-history.js` fills in the past**, dry unless `--commit`, production unless
+  run with `node -r ./utils/localEnv`. On the local copy, 17 Dec 2026: 78 weeks from
+  9 Sep 2024 in 10s (~250 ms a week); a second run stores nothing.
+- **Superadmin only, everywhere**: `/elo-chart` offers ELO / points / both (dashed, shaded ±
+  its standard error) from `/api/player-strength`; a player's game stats page shows the
+  latest week and a dashed line; `/player-stats` has a "Points rating" column (for a past
+  season, the last week before it ended). Those pages are `private, no-store` when it is
+  there. Nobody else is served a rating or reads one.
+- **"About these ratings"** (`views/ratings-explainer.ejs`) is on `/elo-chart` and
+  `/player-stats`: the ELO for everyone, the points rating and its division bands
+  (`TeamStrength.divisionBands`, the latest week) for a superadmin. Its 79% / 76% is the
+  2026/27 row of the backtest above; change the two together.
+
+On the local copy (17 Dec 2026, week of 30 Nov), the points rating's division medians sit
+220-300 apart (men 1647 / 1425, ladies 1661 / 1360), while the ELO's are all within 10 of
+1500: each division's ELO is its own pool, which is what the explainer says.
+
 ## Scheduling it
 
-Apply `migrations/strength-run.sql` first (`node tools/run-migration.js
-migrations/strength-run.sql --commit`); without the table every run fails. Then:
+Apply `migrations/strength-run.sql` and `migrations/strength-week.sql` first (`node
+tools/run-migration.js <file> --commit`); without `strength_run` every run fails, and without
+`strength_week` every run reports a snapshot failure. Then:
 
 ```bash
 gcloud run services update tameside-site --region=europe-west2 \

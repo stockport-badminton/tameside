@@ -7,9 +7,9 @@
 // needs to be fresher than a day, and the publish path already works to our 60s ceiling.
 //
 // Ported from Stockport's controllers/teamStrengthController.js (e9ea24b, d5d0149, 750637a,
-// 2cc3b7b, 99716c7, 6801d52), reworked for a side of four men and two ladies. Not ported:
-// other leagues' games (63504e2) and the weekly snapshots (88de0ee) — both on the
-// off-season list in docs/backlog/README.md.
+// 2cc3b7b, 99716c7, 6801d52, and the weekly snapshots 88de0ee), reworked for a side of four
+// men and two ladies. Not ported: other leagues' games (63504e2), on the off-season list in
+// docs/backlog/README.md.
 //
 // The pages and everything naming a player are superadmin only. The one published part is
 // the run's `public` block: a nameless forecast for each remaining fixture and a profile of
@@ -211,7 +211,59 @@ async function build(now) {
         ladies: { nominated: t.ladies.nominated.map(slim), reserves: t.ladies.reserves.map(slim), unset: t.ladies.unset } })),
     })),
   }
-  return { games: games.length, payload }
+  return { games: games.length, input, payload }
+}
+
+// ---------------------------------------------------------------------------
+// Weekly snapshots (migrations/strength-week.sql): the rating each Monday, for charting
+// beside the ELO.
+
+// The nightly run looks this many Mondays back: the newest week, plus late results landing
+// in the weeks before it.
+const LOOKBACK_WEEKS = 4
+
+// Everything a fit needs, read fresh.
+async function loadInput() {
+  const [rows, regs] = await Promise.all([TeamStrength.games(), TeamStrength.registrations()])
+  return model.collectGames(rows, regs)
+}
+
+// Snapshots each of `mondays` (local midnights) that is missing, or whose fit would now see a
+// different number of games from the one held (`force`: every one). `dryRun` fits nothing.
+async function snapshotWeeks(input, mondays, { caller, force = false, dryRun = false, onWeek = () => {} }) {
+  const held = new Map((await TeamStrength.weeks()).map(w => [w.asOf, w.games]))
+  const done = []
+  for (const m of mondays) {
+    const asOf = model.isoDay(m)
+    let games = 0
+    while (games < input.games.length && input.games[games].t < m) games++ // sorted by time
+    const was = held.get(asOf)
+    if (!force && was === games) continue
+    const week = { asOf, games, was: was ?? null, players: null, ms: 0 }
+    if (!dryRun) {
+      const started = Date.now()
+      const { fit, games: seen } = model.fitAt(input, m)
+      const rows = model.snapshotRows(fit, seen, m)
+      await TeamStrength.saveWeek({ asOf, games, caller, rows })
+      week.players = rows.length
+      week.ms = Date.now() - started
+    }
+    done.push(week)
+    onWeek(week)
+  }
+  return done
+}
+
+// The Mondays with games in the week before, from `from` to `to`.
+function weeksBetween(input, from, to) {
+  return model.snapshotMondays(input.games.map(g => g.t), from, to)
+}
+
+// The nightly part: the last LOOKBACK_WEEKS Mondays up to `now`.
+async function refreshWeeks(input, now, caller) {
+  let from = model.mondayOf(now)
+  for (let i = 1; i < LOOKBACK_WEEKS; i++) from = new Date(from).setDate(new Date(from).getDate() - 7)
+  return snapshotWeeks(input, weeksBetween(input, from, now), { caller })
 }
 
 // POST /admin/team-strength/run — Cloud Scheduler nightly, or the page's button.
@@ -219,12 +271,21 @@ exports.run = async function (req, res, next) {
   const started = Date.now()
   try {
     const caller = req.strengthCaller || 'unknown'
-    const { games, payload } = await build(started)
+    const { games, input, payload } = await build(started)
     const tookMs = Date.now() - started
     const id = await TeamStrength.save({ season: seasonModel.current(), caller, games, tookMs, payload })
     console.log('[team-strength] run stored', JSON.stringify({ runId: id, games, tookMs, caller }))
+    // The weekly snapshots after the run is safe: a failure here is logged, not the run's.
+    let weeks
+    try {
+      weeks = (await refreshWeeks(input, started, caller)).map(w => w.asOf)
+      if (weeks.length) console.log('[team-strength] weekly snapshots stored', JSON.stringify({ weeks }))
+    } catch (err) {
+      console.error('[team-strength] weekly snapshot failed', err)
+      weeks = { error: err.message }
+    }
     if (caller === 'superadmin') return res.redirect(303, '/admin/team-strength')
-    res.json({ ok: true, runId: id, games, tookMs, week: payload.week.length })
+    res.json({ ok: true, runId: id, games, tookMs, week: payload.week.length, weeks })
   } catch (err) {
     next(err)
   }
@@ -312,5 +373,35 @@ exports.compare = async function (req, res, next) {
   }
 }
 
+// The weekly ratings as chart series, one per player: { id, data: [{ x: day, y, se }] }.
+function weeklySeries(rows) {
+  const by = new Map()
+  for (const r of rows) {
+    const series = by.get(r.player) || { id: r.player, data: [] }
+    series.data.push({ x: r.asOf, y: r.rating, se: r.se })
+    by.set(r.player, series)
+  }
+  return [...by.values()]
+}
+
+// GET /api/player-strength?players=1,2,3 — the weekly points ratings for /elo-chart, beside
+// the ELO series /api/player-elo gives. Superadmin only, as the rating is.
+const CHART_MAX_PLAYERS = 20
+exports.playerWeeksApi = async function (req, res, next) {
+  try {
+    const ids = String(req.query.players || '').split(',').map(x => parseInt(x, 10)).filter(n => !isNaN(n)).slice(0, CHART_MAX_PLAYERS)
+    res.set('Cache-Control', 'private, no-store')
+    res.json(weeklySeries(await TeamStrength.playerWeeks(ids)))
+  } catch (err) {
+    next(err)
+  }
+}
+
 exports.build = build
 exports.WINDOWS = WINDOWS
+exports.loadInput = loadInput
+exports.snapshotWeeks = snapshotWeeks
+exports.weeksBetween = weeksBetween
+exports.refreshWeeks = refreshWeeks
+exports.weeklySeries = weeklySeries
+exports.LOOKBACK_WEEKS = LOOKBACK_WEEKS

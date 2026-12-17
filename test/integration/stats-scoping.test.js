@@ -30,6 +30,9 @@ function spyOnStats() {
   for (const m of ['newGetPlayerStats', 'newGetPairStats']) {
     setModel('Player', m, (searchObj, done) => { seen.push({ m, club: searchObj.club }); done(null, []); });
   }
+  // A superadmin's /player-stats also reads the points rating (strength-ratings.test.js).
+  setModel('TeamStrength', 'ratingsAt', async () => []);
+  setModel('TeamStrength', 'divisionBands', async () => []);
   return seen;
 }
 

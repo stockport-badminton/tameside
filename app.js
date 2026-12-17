@@ -877,6 +877,8 @@ app.get('/admin/team-strength/compare', access.superadmin, team_strength_control
 app.post('/admin/team-strength/run',
   access.cron(requireCronCaller({ envVar: 'STRENGTH_RUN_TOKEN', callerProp: 'strengthCaller' })),
   team_strength_controller.run);
+// Its weekly snapshots (migrations/strength-week.sql), charted beside the ELO on /elo-chart.
+app.get('/api/player-strength', access.superadminApi, team_strength_controller.playerWeeksApi);
 
 /* The weekly league-tables post to Facebook and Instagram.
 

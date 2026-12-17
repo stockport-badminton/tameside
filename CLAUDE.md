@@ -1106,6 +1106,14 @@ tables (places up and down from the `promotion_places` site setting, row 6's
   not every pair as Stockport's do: men 1 and 2 play the same level games here.
 - The payload names players. **A public page reads only the `public` block, through
   `TeamStrength.forecastFor`**, which holds no names or player ids (tests assert both).
+- **Weekly snapshots** (`strength_week`, Dec 2026, Stockport's `88de0ee` and three after it):
+  the fit each Monday to the games before it, so the rating can be charted beside the ELO.
+  The nightly run refreshes the last four Mondays; `tools/strength-history.js` backfills.
+  **Superadmin only**: the points line on `/elo-chart` (`/api/player-strength`) and
+  `/playerStats/:id`, the column on `/player-stats`, the division bands in "About these
+  ratings" (`views/ratings-explainer.ejs`, whose ELO half everyone sees). Those pages go
+  `private, no-store` when it is there. A test that renders them as a superadmin must stub
+  `TeamStrength.playerWeeks` / `ratingsAt` / `divisionBands`, or it opens a DB connection.
 
 ### Push notifications (`/notifications`)
 

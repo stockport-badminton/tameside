@@ -58,6 +58,12 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
+**Landed 17 Dec 2026: weekly rating snapshots** (Stockport's `88de0ee`, `3dbfd9e`,
+`f9e1ac0`, `d02a3c0`, their migration 038 as `migrations/strength-week.sql`). The points
+rating each Monday, charted beside the ELO and shown on the stats pages for a superadmin, and
+"About these ratings" with our own backtest figures. `tools/strength-history.js` takes
+`--commit`, not their `--apply`. See `docs/team-strength.md`, Weekly snapshots.
+
 **Landed 16 Dec 2026: a local database** ([BL-06](done/BL-06-local-database.md), with
 Stockport's HARD-13 as its last task). `npm run dev:local` and `tools/local-db.sh site` run on a
 scrubbed copy, Playwright runs there, local mail reaches only the results mailbox's aliases,
@@ -87,7 +93,6 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 |---|---|---|
 | Season history: the June 2027 rollover, then dropping the archives | league-site `docs/hardening/2728-rearch/REARCH-02-season-history.md` steps 7 and 8 | Steps 2–6 landed 17 Dec 2026 (CLAUDE.md, *Season history*). Left: run `node tools/season-archive.js 20262027` before 2027/28 starts (the daily email warns 14 days ahead), and also take one old-style archive by hand that time, to compare. Then a migration drops the 16 `<table><season>` tables and `clone_season()`, a season after nothing reads them: not before Sep 2028. |
 | Drop `player_id_key` / `team_id_key` | — | Ours alone. Each duplicates its `_pkey`, but six FKs are bound to them (four to player's, the two `tameside_draft_fixture` team FKs to team's; see `migrations/drop-redundant-indexes.sql`). One migration: recreate those six against the pkeys (`NOT VALID`, then `VALIDATE`), then drop both keys, **never with CASCADE**. Small gain (a few kB, a duplicate btree write); off-season because `player` is read by every page. Raised 2 Nov 2026. |
-| Weekly rating snapshots and the "about these ratings" text | league-site `88de0ee`, `3dbfd9e`, `f9e1ac0`, `d02a3c0`, migration 038 | Row 7 has landed. Theirs reads the REARCH-02 history tables (`player_at`, `team_season`), which we now have too (Dec 2026). |
 | Other league's games in the ratings | league-site `63504e2`, migration 033, `utils/externalLeagues.js` | Optional. Row 7 has landed; check it with `tools/strength-backtest.js`. Stockport already reads **our** DB read-only for this (`TAMESIDE_DATABASE_URL`). The reverse needs a read-only Stockport credential. Players are linked only on a unique exact name match with compatible gender, never by id. Since `20f5735` a name on several ids links to the one registered in that game's season. That commit and `417fe4b` also add a "rarely playing" list (registered, 3 or fewer of our matches in four seasons, played elsewhere or not) to the team-strength page and the roster. It rides on the payload's `quiet` block, which ours doesn't have. Our games only go back to Sep 2024. |
 | Captains publish results: home enters, away confirms | — | Ours alone; no brief yet. Aim: take the results secretary out of routine publishing. Today a captain's `/email-scorecard` submission is a draft in `scorecardstore` and a superadmin publishes it from `/populated-scorecard-beta/:id`. The idea is that the home captain enters, the away captain confirms, and it publishes without a superadmin. The admin grid's dead Enter/Confirm buttons (`/fixtures/edit/:id`, never built) were removed 11 Dec 2026. Raised 11 Dec 2026, for 2027/28. |
 | One outbox for every side effect | league-site `docs/hardening/2728-rearch/REARCH-05-outbox.md` | Smaller here: we have `social_result_post` and `sendResultZap`'s swallow-and-log, no `afterCommit`, Threads queue or invoice run. Worth it mainly if a second queue appears. |

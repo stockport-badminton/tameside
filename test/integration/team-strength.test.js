@@ -60,6 +60,9 @@ function stubModels() {
     { division: 8, divisionName: 'Division 1', divisionRank: 1, id: 2, name: 'Mellor A', divRank: 1, played: 1, remaining: 2, gamesWon: 7, gamesLost: 11 },
   ])
   mock.method(League, 'movingPlaces', async () => 2)
+  // The weekly snapshots the run refreshes afterwards (strength-ratings.test.js tests them).
+  mock.method(TeamStrength, 'weeks', async () => [])
+  mock.method(TeamStrength, 'saveWeek', async () => {})
   const saved = []
   mock.method(TeamStrength, 'save', async run => { saved.push(run); return 7 })
   mock.method(TeamStrength, 'latest', async () => (saved.length

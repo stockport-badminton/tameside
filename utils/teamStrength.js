@@ -575,10 +575,74 @@ const LEVEL_POSITIONS = Object.freeze({
 /** The card positions of a game's two pairs, or null for a mixed game. */
 const levelPositions = gameType => (gameType && Object.hasOwn(LEVEL_POSITIONS, gameType) ? LEVEL_POSITIONS[gameType] : null)
 
+// ---------------------------------------------------------------------------
+// Weekly snapshots (migrations/strength-week.sql): the rating as it stood each Monday, for
+// charting beside the ELO. Ported from Stockport's 88de0ee.
+//
+// Times here are in the process's local frame, the one postgres.js reads fixture.date into
+// (timestamp without time zone, holding UK midnight): a Monday is local midnight, and a
+// fixture on that Monday is dated exactly then, so `t < monday` leaves it for next week.
+
+/** Local midnight on the Monday on or before `ms`. */
+function mondayOf(ms) {
+  const d = new Date(ms)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}
+
+/** The Monday after `monday` (setDate, not + 7 days: a clock change makes one week 167 hours). */
+function nextMonday(monday) {
+  const d = new Date(monday)
+  d.setDate(d.getDate() + 7)
+  return d.getTime()
+}
+
+/** 'YYYY-MM-DD' of a local midnight. */
+function isoDay(ms) {
+  const d = new Date(ms), pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** A 'YYYY-MM-DD' as local midnight. */
+function dayMs(day) {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d).getTime()
+}
+
+// The Mondays from `from` to `to` (inclusive) worth a snapshot: those with a game in the
+// week before. `times` are those games' times, sorted.
+function snapshotMondays(times, from, to) {
+  const out = []
+  let i = 0
+  for (let m = mondayOf(from); m <= to; m = nextMonday(m)) {
+    const weekStart = new Date(m).setDate(new Date(m).getDate() - 7)
+    while (i < times.length && times[i] < weekStart) i++
+    if (i < times.length && times[i] < m) out.push(m)
+  }
+  return out
+}
+
+// One snapshot's rows: every player with a game in the year before `at`, their rating and
+// its standard error on the display scale.
+function snapshotRows(f, games, at) {
+  const active = new Set()
+  for (const g of games) {
+    if (at - g.t > 365 * DAY) continue
+    for (const p of [g.h1, g.h2, g.a1, g.a2]) active.add(p)
+  }
+  return [...active].sort((a, b) => a - b).map(p => ({
+    player: p,
+    rating: display(f.s.get(p)),
+    se: Math.round(1000 * f.se.get(p)),
+  }))
+}
+
 module.exports = {
   SETTINGS, SIDE, RUBBERS, GAMES_PER_RUBBER, DAY,
   display, sig, gameWin, fit, gameProb, usableGame, latestEntries, collectGames, fitAt,
   rubberProbs, scoreDistribution, fixtureDistribution, predictFixture, usualPlayers,
   rng, formSdFor, projectSeason, CATEGORY_GAMES, publicForecast, publicTeams,
   RESERVE_BASE, MAX_NOMINATED, ORDER_TIERS, MIN_RECENT_GAMES, CONFIDENCE, pStronger, orderFlags, levelPositions,
+  mondayOf, nextMonday, isoDay, dayMs, snapshotMondays, snapshotRows,
 }

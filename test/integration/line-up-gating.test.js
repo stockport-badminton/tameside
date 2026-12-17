@@ -141,6 +141,8 @@ describe('GET /playerStats/:id/:fullName', () => {
     const reads = [];
     setModel('Player', 'getClubNameById', async () => club);
     setModel('Player', 'getPlayerGameData', (id, done) => { reads.push(id); done(null, []); });
+    // A superadmin's page also reads the weekly points rating (strength-ratings.test.js).
+    setModel('TeamStrength', 'playerWeeks', async () => []);
     return reads;
   }
 

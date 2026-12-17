@@ -158,4 +158,70 @@ exports.pairGames = async function (ids, seasons) {
   return rows
 }
 
+// ---------------------------------------------------------------------------
+// Weekly snapshots of the rating (migrations/strength-week.sql), for charting beside the ELO.
+// Superadmin only, like everything else that names a player's rating.
+
+// Every week held, oldest first, with the number of games its fit saw.
+exports.weeks = async function () {
+  return sql`SELECT to_char(as_of, 'YYYY-MM-DD') AS "asOf", games FROM strength_week ORDER BY as_of`
+}
+
+// Stores one week's snapshot, replacing any already held for that Monday.
+exports.saveWeek = async function ({ asOf, games, caller, rows }) {
+  await sql.begin(async tx => {
+    await tx`DELETE FROM strength_week WHERE as_of = ${asOf}::date` // its players go with it
+    await tx`INSERT INTO strength_week (as_of, games, caller) VALUES (${asOf}::date, ${games}, ${caller})`
+    for (let i = 0; i < rows.length; i += 1000) {
+      const chunk = rows.slice(i, i + 1000)
+      await tx`
+        INSERT INTO strength_week_player (as_of, player, rating, se)
+        SELECT ${asOf}::date, * FROM unnest(
+          ${chunk.map(r => r.player)}::int[], ${chunk.map(r => r.rating)}::int[], ${chunk.map(r => r.se)}::int[])`
+    }
+  })
+}
+
+// The weekly ratings of `ids`, oldest first.
+exports.playerWeeks = async function (ids) {
+  if (!ids.length) return []
+  const rows = await sql`
+    SELECT player, to_char(as_of, 'YYYY-MM-DD') AS "asOf", rating, se
+    FROM strength_week_player
+    WHERE player IN ${sql(ids)}
+    ORDER BY player, as_of`
+  return rows.map(r => ({ ...r, player: Number(r.player) }))
+}
+
+// Every player's rating in one week: the latest held, or for `season` the last before it
+// ended (what /player-stats shows a superadmin beside the ELO). Empty before any week.
+exports.ratingsAt = async function (season = null) {
+  const week = season
+    ? sql`SELECT max(w.as_of) FROM strength_week w JOIN season s ON w.as_of < s."endDate" WHERE s.name = ${season}`
+    : sql`SELECT max(as_of) FROM strength_week`
+  const rows = await sql`
+    SELECT player, rating, se, to_char(as_of, 'YYYY-MM-DD') AS "asOf"
+    FROM strength_week_player
+    WHERE as_of = (${week})`
+  return rows.map(r => ({ ...r, player: Number(r.player) }))
+}
+
+// How the latest week's ratings fall by division, for each gender: the players on this
+// season's teams in each division, with the 10th, 50th and 90th percentiles. What the
+// "About these ratings" explainer shows a superadmin.
+exports.divisionBands = async function () {
+  return sql`
+    SELECT d.rank, d.name AS division, p.gender, count(*)::int AS players,
+           percentile_cont(0.1) WITHIN GROUP (ORDER BY w.rating)::int AS p10,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY w.rating)::int AS median,
+           percentile_cont(0.9) WITHIN GROUP (ORDER BY w.rating)::int AS p90
+    FROM strength_week_player w
+    JOIN player p ON p.id = w.player
+    JOIN team t ON t.id = p.team
+    JOIN division d ON d.id = t.division
+    WHERE w.as_of = (SELECT max(as_of) FROM strength_week)
+    GROUP BY d.rank, d.name, p.gender
+    ORDER BY p.gender, d.rank`
+}
+
 exports.KEEP_RUNS = KEEP_RUNS

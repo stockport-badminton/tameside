@@ -10,6 +10,8 @@ var Division = require('../models/division');
 var seasonModel = require('../models/season');
 var async = require('async');
 const authz = require('../utils/authz');
+const TeamStrength = require('../models/teamStrength');
+const strengthModel = require('../utils/teamStrength');
 const { validationResult } = require('express-validator');
 
 
@@ -34,6 +36,24 @@ exports.player_played_up_counts = function(req, res, next) {
 
 
 
+// For a superadmin, the player's weekly points rating (/admin/team-strength,
+// migrations/strength-week.sql) over the span of the games shown, and the latest week's;
+// null for anyone else, who never sees it, so the page is not cached when it is there.
+async function pointsRatingFor(req, res, rows) {
+  const id = Number(req.params.id)
+  if (!authz.isSuperAdmin(req) || !Number.isInteger(id)) return null
+  res.set('Cache-Control', 'private, no-store')
+  const weeks = await TeamStrength.playerWeeks([id])
+  // From the last week on or before their first game: the rating they came into it with.
+  const times = (rows || []).map(r => new Date(r.date).getTime()).filter(t => !isNaN(t))
+  const first = times.length ? Math.min(...times) : -Infinity
+  const start = Math.max(0, weeks.filter(w => strengthModel.dayMs(w.asOf) <= first).length - 1)
+  return {
+    latest: weeks.length ? weeks[weeks.length - 1] : null,
+    data: weeks.slice(start).map(w => ({ x: w.asOf, y: w.rating, se: w.se })),
+  }
+}
+
 // GET /playerStats/:id/:fullName — one player's games. Public until Nov 2026; now a
 // superadmin, or a login linked to a player at the same club (the stats pages' rule),
 // checked before the games are read.
@@ -46,9 +66,12 @@ exports.player_game_data = async function(req, res,next) {
       return next(Object.assign(new Error('Not a player at your club'), { status: 403 }))
     }
   }
-    Player.getPlayerGameData(req.params.id,function(err,rows){
+    Player.getPlayerGameData(req.params.id, async function(err,rows){
       if (err) return next(err)
+      let strength
+      try { strength = await pointsRatingFor(req, res, rows) } catch (e) { return next(e) }
       res.render('player-game-stats', {
+           strength,
            static_path: '/static',
            theme: process.env.THEME || 'flatly',
            flask_debug: process.env.FLASK_DEBUG || 'false',
@@ -160,11 +183,25 @@ exports.all_player_stats = function (req, res,next){
 
   // console.log(regexParams)
   console.log(searchObj)
-  Player.newGetPlayerStats(searchObj,function(err,result){
+  Player.newGetPlayerStats(searchObj, async function(err,result){
     if (err){
       return next(err)
     }
     else {
+      // A superadmin also sees the points rating (/admin/team-strength): the latest week, or
+      // for an earlier season the last week before it ended. Nobody else ever sees it.
+      const showPoints = authz.isSuperAdmin(req)
+      let ratingBands = []
+      if (showPoints) {
+        res.set('Cache-Control', 'private, no-store')
+        try {
+          const season = seasonModel.isValidName(searchObj.season) && searchObj.season !== seasonModel.current() ? searchObj.season : null
+          const [points, bands] = await Promise.all([TeamStrength.ratingsAt(season), TeamStrength.divisionBands()])
+          const byPlayer = new Map(points.map(r => [r.player, r]))
+          result.forEach(row => { row.points = byPlayer.get(Number(row.playerId)) || null })
+          ratingBands = bands
+        } catch (e) { return next(e) }
+      }
       // console.log(result)
       let clubs = result.map(item => item.clubName).filter((value, index, self) => self.indexOf(value) === index) 
       let teams = result.map(item => item.teamName).filter((value, index, self) => self.indexOf(value) === index) 
@@ -174,7 +211,9 @@ exports.all_player_stats = function (req, res,next){
            theme: process.env.THEME || 'flatly',
            flask_debug: process.env.FLASK_DEBUG || 'false',
            title : "Player Stats",
-           pageDescription : "Geek out on Stockport League Player stats!",
+           pageDescription : "Geek out on Tameside League player stats!",
+           showPoints,
+           ratingBands,
            filter : true,
            hideFilters:["status"],
            result : result,
@@ -255,7 +294,7 @@ exports.all_pair_stats = function (req, res,next){
            theme: process.env.THEME || 'flatly',
            flask_debug: process.env.FLASK_DEBUG || 'false',
            title : "Pair Stats",
-           pageDescription : "Geek out on Stockport League Player stats!",
+           pageDescription : "Geek out on Tameside League player stats!",
            filter:true,
            hideFilters:["status"],
            clubs:clubs,
@@ -570,7 +609,14 @@ exports.player_elo_chart = async function(req, res, next) {
       promisify(Club.getAll)(),
       promisify(Team.getAll)(),
     ])
+    // A superadmin can chart the points-based rating too (/admin/team-strength); it is never
+    // shown to anyone else, so the page is not to be cached.
+    const showStrength = authz.isSuperAdmin(req)
+    const ratingBands = showStrength ? await TeamStrength.divisionBands() : []
+    if (showStrength) res.set('Cache-Control', 'private, no-store')
     res.render('elo-chart', {
+      showStrength,
+      ratingBands,
       static_path: '/static',
       theme: process.env.THEME || 'flatly',
       title: 'ELO Chart',
@@ -732,7 +778,7 @@ exports.player_update_get = function(req, res,next) {
       res.render('player_update_form', {
            static_path: '/static',
            title : "Pair Stats",
-           pageDescription : "Geek out on Stockport League Player stats!",
+           pageDescription : "Geek out on Tameside League player stats!",
            result : result,
            // Gates the Site Role / Stats Access controls in the view. The POST
            // re-derives this rather than trusting it back, so this only decides what

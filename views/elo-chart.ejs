@@ -5,6 +5,7 @@
 
 <h1>ELO Rating Chart</h1>
 <p class="text-muted">Compare up to <%= maxPlayers %> players' ELO ratings over time.</p>
+<%- include('ratings-explainer.ejs', { showPoints: showStrength, bands: ratingBands }) %>
 
 <div class="row g-0">
 
@@ -44,6 +45,15 @@
           <div id="search-results" class="list-group mt-1" style="position:absolute;z-index:1000;width:100%;display:none;"></div>
         </div>
         <div id="selected-players" class="mt-2"></div>
+        <% if (showStrength) { %>
+        <label for="rating-mode" class="small fw-bold mt-2 mb-1">Rating</label>
+        <select class="form-select form-select-sm" id="rating-mode">
+          <option value="elo">ELO</option>
+          <option value="points">Points rating</option>
+          <option value="both">Both</option>
+        </select>
+        <p class="small text-muted mt-1 mb-0">Points rating: admin only, weekly, dashed; the shading is ± its uncertainty. Compare men with men and ladies with ladies.</p>
+        <% } %>
         <button id="clear-btn" class="btn btn-sm btn-outline-secondary mt-2 w-100">Clear all</button>
       </div>
     </div>
@@ -72,14 +82,18 @@
 <script>
 (function() {
   var MAX_PLAYERS = <%= maxPlayers %>;
+  var SHOW_STRENGTH = <%= showStrength ? 'true' : 'false' %>;
   var selectedPlayers = [];  // [{id, name}]
   var chart = null;
+  var lastElo = [], lastPoints = [];
+  var modeSelect = document.getElementById('rating-mode');
+  function mode() { return modeSelect ? modeSelect.value : 'elo'; }
 
   // Evenly spaced, distinct hues — works for any count up to MAX_PLAYERS
   // without needing a hand-picked color list.
-  function colorFor(index) {
+  function colorFor(index, alpha) {
     var hue = Math.round((index * 360) / MAX_PLAYERS);
-    return 'hsl(' + hue + ', 65%, 45%)';
+    return 'hsla(' + hue + ', 65%, 45%, ' + (alpha == null ? 1 : alpha) + ')';
   }
 
   // ---- chart init ----
@@ -99,10 +113,18 @@
         y: { title: { display: true, text: 'ELO Rating' } }
       },
       plugins: {
-        legend: { display: true },
+        // The uncertainty bands are datasets too, but nothing to name or hover.
+        legend: { display: true, labels: { filter: function(item, data) { return !data.datasets[item.datasetIndex].band; } } },
         tooltip: {
           mode: 'nearest',
-          intersect: false
+          intersect: false,
+          filter: function(item) { return !item.dataset.band; },
+          callbacks: {
+            label: function(ctx) {
+              var se = ctx.raw && ctx.raw.se;
+              return ctx.dataset.label + ': ' + ctx.raw.y + (se ? ' (±' + se + ')' : '');
+            }
+          }
         }
       }
     }
@@ -115,15 +137,22 @@
   }
 
   function fetchAndRender(ids) {
-    fetch('/api/player-elo?players=' + ids.join(','))
-      .then(function(r){ return r.json() })
-      .then(function(series) {
+    var points = SHOW_STRENGTH && ids.length
+      ? fetch('/api/player-strength?players=' + ids.join(',')).then(function(r){ return r.ok ? r.json() : [] })
+      : Promise.resolve([]);
+    Promise.all([fetch('/api/player-elo?players=' + ids.join(',')).then(function(r){ return r.json() }), points])
+      .then(function(both) {
+        var series = both[0];
         selectedPlayers = series.map(function(s){ return { id: s.id, name: s.name } });
+        lastElo = series;
+        lastPoints = both[1];
         rebuildBadges();
-        rebuildChart(series);
+        rebuildChart();
         updateUrl();
       });
   }
+
+  if (modeSelect) modeSelect.addEventListener('change', function() { rebuildChart(); });
 
   function addPlayer(id, name) {
     if (selectedPlayers.length >= MAX_PLAYERS) return alert('Maximum ' + MAX_PLAYERS + ' players');
@@ -164,11 +193,19 @@
     });
   }
 
-  function rebuildChart(series) {
-    chart.data.datasets = series.map(function(s, i) {
+  // No line across a gap longer than a summer: a straight line there reads as a slow change
+  // that never happened.
+  function hideLongGap(ctx) {
+    return ctx.p1.parsed.x - ctx.p0.parsed.x > 200 * 86400000 ? 'transparent' : undefined;
+  }
+
+  // Each player keeps one colour: the ELO solid, the points rating dashed.
+  function rebuildChart() {
+    var m = mode(), sets = [];
+    lastElo.forEach(function(s, i) {
       var color = colorFor(i);
-      return {
-        label: s.name,
+      if (m !== 'points') sets.push({
+        label: s.name + (m === 'both' ? ' (ELO)' : ''),
         data: s.data,
         borderColor: color,
         backgroundColor: color,
@@ -176,8 +213,38 @@
         tension: 0,
         pointRadius: 2,
         pointHoverRadius: 5
-      };
+      });
+      var pts = lastPoints.find(function(p){ return p.id === s.id });
+      // The band: the rating ± its standard error, shaded between two invisible lines. Wide
+      // where the rating knows little (a player with few recent games), narrow where it knows a lot.
+      if (m !== 'elo' && pts) sets.push({
+        band: true,
+        data: pts.data.map(function(d){ return { x: d.x, y: d.y + d.se } }),
+        borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0,
+        segment: { backgroundColor: hideLongGap }
+      }, {
+        band: true,
+        data: pts.data.map(function(d){ return { x: d.x, y: d.y - d.se } }),
+        borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, tension: 0,
+        fill: '-1',
+        backgroundColor: colorFor(i, 0.12),
+        segment: { backgroundColor: function(ctx) { return hideLongGap(ctx) || colorFor(i, 0.12); } }
+      });
+      if (m !== 'elo' && pts) sets.push({
+        label: s.name + ' (points)',
+        data: pts.data,
+        borderColor: color,
+        backgroundColor: color,
+        borderDash: [6, 4],
+        segment: { borderColor: hideLongGap },
+        fill: false,
+        tension: 0,
+        pointRadius: 0,
+        pointHoverRadius: 4
+      });
     });
+    chart.data.datasets = sets;
+    chart.options.scales.y.title.text = m === 'elo' ? 'ELO Rating' : m === 'points' ? 'Points rating' : 'Rating';
     chart.update();
   }
 
@@ -263,8 +330,9 @@
 
   document.getElementById('clear-btn').addEventListener('click', function() {
     selectedPlayers = [];
+    lastElo = []; lastPoints = [];
     rebuildBadges();
-    rebuildChart([]);
+    rebuildChart();
     updateUrl();
   });
 })();
