@@ -125,7 +125,7 @@ app.locals.icon = require('./utils/icons').icon;
 
 // Resolve the current/previous season from the DB (cached) at boot so every
 // season-scoped query agrees on which season is "current", and cache the list
-// of past seasons (those with an archived team<season> snapshot) for the
+// of past seasons (those with history, team_season) for the
 // History nav / archive page. Falls back to date-based derivation if the DB
 // lookup fails (see models/season.js).
 const seasonModel = require('./models/season');

@@ -7,6 +7,7 @@ find: (?!JOIN|join|oin|concat|oncat)([tamevgsortsinnplyIdhcwvuMkLfx_]{2,20})([uT
 replace: "$1$2"
 */
 const seasonModel = require('./season');
+const seasonAt = require('./seasonAt');
 const { absoluteUrl, divisionResultsPath } = require('../utils/siteUrl');
 const { resultImagePath, resultStoryImagePath } = require('../utils/socialPaths');
 const SocialResultPost = require('./socialResultPost');
@@ -167,7 +168,6 @@ exports.getFixtureDetails = async function(searchObj, done){
       
     }
     
-    let season = ""
     let seasonString = seasonModel.current()
     let whereTerms = ""
     let searchArray = []
@@ -189,12 +189,9 @@ exports.getFixtureDetails = async function(searchObj, done){
       sqlArray.push(seasonModel.current())
     }
     else {
-      // checkSeason only checks the name looks like consecutive years since 2012 — it
-      // says nothing about whether that season was ever archived. Snapshots only exist
-      // from 2023-24, so /results/season-20302031 (or any plausible name in the gap)
-      // passed the check, suffixed team20302031, and Postgres answered 42P01. That took
-      // the whole process down, not just the request: see the done guard below.
-      season = await seasonModel.hasSnapshot(fixtureObj.season) ? fixtureObj.season : ''
+      // Teams and clubs come from team_at / club_at for this season, bound; a plausible
+      // name with no history (/results/season-20302031) matches nothing rather than
+      // building a table name Postgres has never heard of, which used to kill the process.
       seasonString = fixtureObj.season
       sqlArray.push(fixtureObj.season)
     }
@@ -257,11 +254,11 @@ exports.getFixtureDetails = async function(searchObj, done){
         ? sql`join game on game.fixture = fixture.id`
         : sql``
       } 
-      join ${sql("team" + season)} "homeTeam" on fixture."homeTeam" = "homeTeam".id
-      join ${sql("club" + season)} "homeClub" on "homeTeam".club = "homeClub".id
+      join ${seasonAt.team(seasonString)} "homeTeam" on fixture."homeTeam" = "homeTeam".id
+      join ${seasonAt.club(seasonString)} "homeClub" on "homeTeam".club = "homeClub".id
       join venue on "homeTeam".venue = venue.id
-      join ${sql("team" + season)} "awayTeam" on fixture."awayTeam" = "awayTeam".id
-      join ${sql("club" + season)} "awayClub" on "awayTeam".club = "awayClub".id
+      join ${seasonAt.team(seasonString)} "awayTeam" on fixture."awayTeam" = "awayTeam".id
+      join ${seasonAt.club(seasonString)} "awayClub" on "awayTeam".club = "awayClub".id
       join division on "homeTeam".division = division.id
       join season on (
         fixture."date" > season."startDate"
@@ -667,30 +664,29 @@ WHERE
   exports.getMatchPlayerOrderDetails = async function(fixtureObj,done){
     var searchTerms = [];
     var sqlArray = []
-    // Excluding the current season isn't enough — a name can look valid and still have
-    // no team<season>/club<season> snapshot (snapshots start at 2023-24). Same 42P01
-    // process-kill as getFixtureDetails above.
-    var seasonName = await seasonModel.hasSnapshot(fixtureObj.season) ? fixtureObj.season : ''
+    // The season the page is about, bound into player_at / team_at / club_at.
+    const seasonName = !fixtureObj.season || fixtureObj.season == seasonModel.current()
+      ? seasonModel.current() : fixtureObj.season
     // Each player's rank and team as they were THAT season (Stockport HARD-48, 53ae3b9).
     // This page flags a player turning out for a team other than their own, and it used to
     // read rank and team from the live player table — so a past season was judged by where
     // everyone plays now, and when a player's current team was not in that season's
-    // team<season> archive the inner join dropped the whole fixture. The archive is read
+    // archive the inner join dropped the whole fixture. History (player_at) is read
     // first, the live row only for a player it does not hold (added or merged later).
-    // clone_season() writes player<season> beside team<season>, so a snapshot season has
-    // both; and every Tameside player archive has its ranks filled in (99%+), so Stockport's
-    // fallback for sparsely-ranked archives is not needed here. Names stay live, so a
-    // corrected spelling shows everywhere.
-    const seasonPlayers = sql(seasonName ? 'player' + seasonName : 'player')
+    // Every season with history has its players, teams and clubs, and every Tameside
+    // player archive had its ranks filled in (99%+), so Stockport's fallback for
+    // sparsely-ranked archives is not needed here. Names stay live, so a corrected spelling
+    // shows everywhere. (A fragment per use: each carries its own bound parameter.)
+    const seasonPlayers = () => seasonAt.player(seasonName)
     let rows = await sql`SELECT c.*
 FROM (SELECT "fixturePlayers".*, club.name
     FROM (SELECT "playerNames".id, "playerNames".date, "homeTeam".name as "teamName", "homeTeam".id as "teamId", "homeTeam".club as "clubId", "awayTeam".name as "oppositionName", "playerNames"."Man1", "playerNames"."Man1Rank", "Man1Team".name as "Man1TeamName", "playerNames"."Man2", "playerNames"."Man2Rank", "Man2Team".name as "Man2TeamName", "playerNames"."Man3", "playerNames"."Man3Rank", "Man3Team".name as "Man3TeamName", "playerNames"."Man4", "playerNames"."Man4Rank", "Man4Team".name as "Man4TeamName", "playerNames"."Lady1", "playerNames"."Lady1Rank", "Lady1Team".name as "Lady1TeamName", "playerNames"."Lady2", "playerNames"."Lady2Rank", "Lady2Team".name as "Lady2TeamName"
         FROM (                
             SELECT fixture.id, fixture.date, fixture."homeTeam" AS "Team", fixture."awayTeam" AS "Opposition", CONCAT("homeMan1".first_name, ' ', "homeMan1".family_name) AS "Man1", CASE WHEN "homeMan1Season".id IS NULL THEN "homeMan1".rank ELSE "homeMan1Season".rank END AS "Man1Rank", CASE WHEN "homeMan1Season".id IS NULL THEN "homeMan1".team ELSE "homeMan1Season".team END AS "Man1TeamId", CONCAT("homeMan2".first_name, ' ', "homeMan2".family_name) AS "Man2", CASE WHEN "homeMan2Season".id IS NULL THEN "homeMan2".rank ELSE "homeMan2Season".rank END AS "Man2Rank", CASE WHEN "homeMan2Season".id IS NULL THEN "homeMan2".team ELSE "homeMan2Season".team END AS "Man2TeamId", CONCAT("homeMan3".first_name, ' ', "homeMan3".family_name) AS "Man3", CASE WHEN "homeMan3Season".id IS NULL THEN "homeMan3".rank ELSE "homeMan3Season".rank END AS "Man3Rank", CASE WHEN "homeMan3Season".id IS NULL THEN "homeMan3".team ELSE "homeMan3Season".team END AS "Man3TeamId", CONCAT("homeMan4".first_name, ' ', "homeMan4".family_name) AS "Man4", CASE WHEN "homeMan4Season".id IS NULL THEN "homeMan4".rank ELSE "homeMan4Season".rank END AS "Man4Rank", CASE WHEN "homeMan4Season".id IS NULL THEN "homeMan4".team ELSE "homeMan4Season".team END AS "Man4TeamId", CONCAT("homeLady1".first_name, ' ', "homeLady1".family_name) AS "Lady1", CASE WHEN "homeLady1Season".id IS NULL THEN "homeLady1".rank ELSE "homeLady1Season".rank END AS "Lady1Rank", CASE WHEN "homeLady1Season".id IS NULL THEN "homeLady1".team ELSE "homeLady1Season".team END AS "Lady1TeamId", CONCAT("homeLady2".first_name, ' ', "homeLady2".family_name) AS "Lady2", CASE WHEN "homeLady2Season".id IS NULL THEN "homeLady2".rank ELSE "homeLady2Season".rank END AS "Lady2Rank", CASE WHEN "homeLady2Season".id IS NULL THEN "homeLady2".team ELSE "homeLady2Season".team END AS "Lady2TeamId"
-                FROM fixture JOIN player "homeMan1" ON fixture."homeMan1" = "homeMan1".id LEFT JOIN ${seasonPlayers} "homeMan1Season" ON "homeMan1Season".id = "homeMan1".id JOIN player "homeMan2" ON fixture."homeMan2" = "homeMan2".id LEFT JOIN ${seasonPlayers} "homeMan2Season" ON "homeMan2Season".id = "homeMan2".id JOIN player "homeMan3" ON fixture."homeMan3" = "homeMan3".id LEFT JOIN ${seasonPlayers} "homeMan3Season" ON "homeMan3Season".id = "homeMan3".id JOIN player "homeMan4" ON fixture."homeMan4" = "homeMan4".id LEFT JOIN ${seasonPlayers} "homeMan4Season" ON "homeMan4Season".id = "homeMan4".id JOIN player "homeLady1" ON fixture."homeLady1" = "homeLady1".id LEFT JOIN ${seasonPlayers} "homeLady1Season" ON "homeLady1Season".id = "homeLady1".id JOIN player "homeLady2" ON fixture."homeLady2" = "homeLady2".id LEFT JOIN ${seasonPlayers} "homeLady2Season" ON "homeLady2Season".id = "homeLady2".id
+                FROM fixture JOIN player "homeMan1" ON fixture."homeMan1" = "homeMan1".id LEFT JOIN ${seasonPlayers()} "homeMan1Season" ON "homeMan1Season".id = "homeMan1".id JOIN player "homeMan2" ON fixture."homeMan2" = "homeMan2".id LEFT JOIN ${seasonPlayers()} "homeMan2Season" ON "homeMan2Season".id = "homeMan2".id JOIN player "homeMan3" ON fixture."homeMan3" = "homeMan3".id LEFT JOIN ${seasonPlayers()} "homeMan3Season" ON "homeMan3Season".id = "homeMan3".id JOIN player "homeMan4" ON fixture."homeMan4" = "homeMan4".id LEFT JOIN ${seasonPlayers()} "homeMan4Season" ON "homeMan4Season".id = "homeMan4".id JOIN player "homeLady1" ON fixture."homeLady1" = "homeLady1".id LEFT JOIN ${seasonPlayers()} "homeLady1Season" ON "homeLady1Season".id = "homeLady1".id JOIN player "homeLady2" ON fixture."homeLady2" = "homeLady2".id LEFT JOIN ${seasonPlayers()} "homeLady2Season" ON "homeLady2Season".id = "homeLady2".id
             UNION ALL
                 SELECT fixture.id, fixture.date, fixture."awayTeam" AS "Team", fixture."homeTeam" AS "Opposition", CONCAT("awayMan1".first_name, ' ', "awayMan1".family_name) AS "Man1", CASE WHEN "awayMan1Season".id IS NULL THEN "awayMan1".rank ELSE "awayMan1Season".rank END AS "Man1Rank", CASE WHEN "awayMan1Season".id IS NULL THEN "awayMan1".team ELSE "awayMan1Season".team END AS "Man1TeamId", CONCAT("awayMan2".first_name, ' ', "awayMan2".family_name) AS "Man2", CASE WHEN "awayMan2Season".id IS NULL THEN "awayMan2".rank ELSE "awayMan2Season".rank END AS "Man2Rank", CASE WHEN "awayMan2Season".id IS NULL THEN "awayMan2".team ELSE "awayMan2Season".team END AS "Man2TeamId", CONCAT("awayMan3".first_name, ' ', "awayMan3".family_name) AS "Man3", CASE WHEN "awayMan3Season".id IS NULL THEN "awayMan3".rank ELSE "awayMan3Season".rank END AS "Man3Rank", CASE WHEN "awayMan3Season".id IS NULL THEN "awayMan3".team ELSE "awayMan3Season".team END AS "Man3TeamId", CONCAT("awayMan4".first_name, ' ', "awayMan4".family_name) AS "Man4", CASE WHEN "awayMan4Season".id IS NULL THEN "awayMan4".rank ELSE "awayMan4Season".rank END AS "Man4Rank", CASE WHEN "awayMan4Season".id IS NULL THEN "awayMan4".team ELSE "awayMan4Season".team END AS "Man4TeamId", CONCAT("awayLady1".first_name, ' ', "awayLady1".family_name) AS "Lady1", CASE WHEN "awayLady1Season".id IS NULL THEN "awayLady1".rank ELSE "awayLady1Season".rank END AS "Lady1Rank", CASE WHEN "awayLady1Season".id IS NULL THEN "awayLady1".team ELSE "awayLady1Season".team END AS "Lady1TeamId", CONCAT("awayLady2".first_name, ' ', "awayLady2".family_name) AS "Lady2", CASE WHEN "awayLady2Season".id IS NULL THEN "awayLady2".rank ELSE "awayLady2Season".rank END AS "Lady2Rank", CASE WHEN "awayLady2Season".id IS NULL THEN "awayLady2".team ELSE "awayLady2Season".team END AS "Lady2TeamId"
-                FROM fixture JOIN player "awayMan1" ON fixture."awayMan1" = "awayMan1".id LEFT JOIN ${seasonPlayers} "awayMan1Season" ON "awayMan1Season".id = "awayMan1".id JOIN player "awayMan2" ON fixture."awayMan2" = "awayMan2".id LEFT JOIN ${seasonPlayers} "awayMan2Season" ON "awayMan2Season".id = "awayMan2".id JOIN player "awayMan3" ON fixture."awayMan3" = "awayMan3".id LEFT JOIN ${seasonPlayers} "awayMan3Season" ON "awayMan3Season".id = "awayMan3".id JOIN player "awayMan4" ON fixture."awayMan4" = "awayMan4".id LEFT JOIN ${seasonPlayers} "awayMan4Season" ON "awayMan4Season".id = "awayMan4".id JOIN player "awayLady1" ON fixture."awayLady1" = "awayLady1".id LEFT JOIN ${seasonPlayers} "awayLady1Season" ON "awayLady1Season".id = "awayLady1".id JOIN player "awayLady2" ON fixture."awayLady2" = "awayLady2".id LEFT JOIN ${seasonPlayers} "awayLady2Season" ON "awayLady2Season".id = "awayLady2".id) AS "playerNames" join ${sql("team" + seasonName)}  "homeTeam" ON "playerNames"."Team" = "homeTeam".id join ${sql("team" + seasonName)}  "awayTeam" ON "playerNames"."Opposition" = "awayTeam".id left join ${sql("team" + seasonName)}  "Man1Team" on "playerNames"."Man1TeamId" = "Man1Team".id left join ${sql("team" + seasonName)}  "Man2Team" on "playerNames"."Man2TeamId" = "Man2Team".id left join ${sql("team" + seasonName)}  "Man3Team" on "playerNames"."Man3TeamId" = "Man3Team".id left join ${sql("team" + seasonName)}  "Man4Team" on "playerNames"."Man4TeamId" = "Man4Team".id left join ${sql("team" + seasonName)}  "Lady1Team" on "playerNames"."Lady1TeamId" = "Lady1Team".id left join ${sql("team" + seasonName)}  "Lady2Team" on "playerNames"."Lady2TeamId" = "Lady2Team".id) AS "fixturePlayers" join ${sql("club" + seasonName)} club ON club.id = "fixturePlayers"."clubId") AS c join season on
+                FROM fixture JOIN player "awayMan1" ON fixture."awayMan1" = "awayMan1".id LEFT JOIN ${seasonPlayers()} "awayMan1Season" ON "awayMan1Season".id = "awayMan1".id JOIN player "awayMan2" ON fixture."awayMan2" = "awayMan2".id LEFT JOIN ${seasonPlayers()} "awayMan2Season" ON "awayMan2Season".id = "awayMan2".id JOIN player "awayMan3" ON fixture."awayMan3" = "awayMan3".id LEFT JOIN ${seasonPlayers()} "awayMan3Season" ON "awayMan3Season".id = "awayMan3".id JOIN player "awayMan4" ON fixture."awayMan4" = "awayMan4".id LEFT JOIN ${seasonPlayers()} "awayMan4Season" ON "awayMan4Season".id = "awayMan4".id JOIN player "awayLady1" ON fixture."awayLady1" = "awayLady1".id LEFT JOIN ${seasonPlayers()} "awayLady1Season" ON "awayLady1Season".id = "awayLady1".id JOIN player "awayLady2" ON fixture."awayLady2" = "awayLady2".id LEFT JOIN ${seasonPlayers()} "awayLady2Season" ON "awayLady2Season".id = "awayLady2".id) AS "playerNames" join ${seasonAt.team(seasonName)}  "homeTeam" ON "playerNames"."Team" = "homeTeam".id join ${seasonAt.team(seasonName)}  "awayTeam" ON "playerNames"."Opposition" = "awayTeam".id left join ${seasonAt.team(seasonName)}  "Man1Team" on "playerNames"."Man1TeamId" = "Man1Team".id left join ${seasonAt.team(seasonName)}  "Man2Team" on "playerNames"."Man2TeamId" = "Man2Team".id left join ${seasonAt.team(seasonName)}  "Man3Team" on "playerNames"."Man3TeamId" = "Man3Team".id left join ${seasonAt.team(seasonName)}  "Man4Team" on "playerNames"."Man4TeamId" = "Man4Team".id left join ${seasonAt.team(seasonName)}  "Lady1Team" on "playerNames"."Lady1TeamId" = "Lady1Team".id left join ${seasonAt.team(seasonName)}  "Lady2Team" on "playerNames"."Lady2TeamId" = "Lady2Team".id) AS "fixturePlayers" join ${seasonAt.club(seasonName)} club ON club.id = "fixturePlayers"."clubId") AS c join season on
     ${
       fixtureObj.club !== undefined 
         ? sql` c.name like ${fixtureObj.club}`

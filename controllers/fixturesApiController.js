@@ -53,7 +53,7 @@ function parseFilters(tail) {
 
 async function seasonIsServable(season) {
   if (season === seasonModel.current()) return true;
-  return seasonModel.isValidName(season) && await seasonModel.hasSnapshot(season);
+  return seasonModel.isValidName(season) && await seasonModel.hasHistory(season);
 }
 
 exports.fixtures_json = async function (req, res, next) {

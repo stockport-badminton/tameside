@@ -7,8 +7,9 @@
 // and 239 of those had a rank or team note that was never true that season. The current
 // season's output was identical before and after.
 //
-// There is no local database, so this pins the query's shape; the before/after comparison
-// against production is recorded above.
+// This pins the query's shape; the before/after comparison against production is recorded
+// above. Since Dec 2026 the season's rows come from the player_at / team_at views with the
+// season bound (models/seasonAt.js), proved identical by snapshot on the local copy.
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
@@ -21,24 +22,24 @@ const fn = src.slice(start, src.indexOf('ORDER BY "teamName"', start));
 const SLOTS = ['Man1', 'Man2', 'Man3', 'Man4', 'Lady1', 'Lady2'];
 
 describe('getMatchPlayerOrderDetails reads the season it is asked about', () => {
-  it('chooses player<season> for a snapshot season, and live player otherwise', () => {
-    assert.match(fn, /const seasonPlayers = sql\(seasonName \? 'player' \+ seasonName : 'player'\)/);
+  it('reads player_at for the season asked about (the live table when it is current)', () => {
+    assert.match(fn, /const seasonPlayers = \(\) => seasonAt\.player\(seasonName\)/);
   });
 
   for (const side of ['home', 'away']) {
     for (const slot of SLOTS) {
       it(`${side} ${slot}: rank and team from the season archive, live only as a fallback`, () => {
         const a = `"${side}${slot}"`, sa = `"${side}${slot}Season"`;
-        assert.ok(fn.includes(`LEFT JOIN \${seasonPlayers} ${sa} ON ${sa}.id = ${a}.id`), 'season join');
+        assert.ok(fn.includes(`LEFT JOIN \${seasonPlayers()} ${sa} ON ${sa}.id = ${a}.id`), 'season join');
         assert.ok(fn.includes(`CASE WHEN ${sa}.id IS NULL THEN ${a}.rank ELSE ${sa}.rank END AS "${slot}Rank"`), 'rank');
         assert.ok(fn.includes(`CASE WHEN ${sa}.id IS NULL THEN ${a}.team ELSE ${sa}.team END AS "${slot}TeamId"`), 'team');
       });
     }
   }
 
-  it("a player's team missing from team<season> no longer drops the fixture", () => {
+  it("a player's team missing from that season's teams no longer drops the fixture", () => {
     for (const slot of SLOTS) {
-      assert.ok(fn.includes(`left join \${sql("team" + seasonName)}  "${slot}Team" on`), `${slot}Team is a LEFT join`);
+      assert.ok(fn.includes(`left join \${seasonAt.team(seasonName)}  "${slot}Team" on`), `${slot}Team is a LEFT join`);
     }
   });
 

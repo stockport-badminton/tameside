@@ -939,25 +939,51 @@ const seasonModel = require('./season');
 const SEASON = seasonModel.current(); // e.g. "20242025"
 ```
 
-`season.getAll()` lists past seasons that have an archived `team<season>` snapshot
-table (plus a `hasLewis` flag), used by the DB-driven History nav and `/history`
-archive page.
+`season.getAll()` lists past seasons that have history (`team_season` rows, plus a
+`hasLewis` flag), used by the DB-driven History nav and `/history` archive page.
 
-Season names arrive from URLs and get **appended to table names** (`team<season>`,
-`lewis<season>`), so anything building a suffixed identifier must check the name first —
-otherwise Postgres answers `relation "..." does not exist` and the request 500s on what
-should be a 404. Three helpers, all in `models/season.js`:
+Three helpers in `models/season.js` for a season name from a URL:
 
 - `season.isValidName(name)` — format only: two consecutive four-digit years from 2012 on.
   Note `"null"` and `"undefined"` are truthy strings, so a bare `if (!season)` does **not**
   catch them (that was Sentry TAMESIDE-NODE-4, `relation "lewisnull" does not exist`).
-- `season.hasSnapshot(season)` — is there a `team<season>` table? Cached probe.
-- `season.hasLewis(season)` — is there a `lewis<season>` table? Cached probe. Tracked
-  separately because not every snapshotted season ran the competition.
+- `season.hasHistory(season)` — any `team_season` rows? Cached probe.
+- `season.hasLewis(season)` — any `lewis_season` rows? Cached probe. Tracked
+  separately because not every season ran the competition.
 
 A well-formed name can still have no data, so pair the format check with the relevant
 existence probe and render the 404 page (`utils/render404.js` — keep its no-store header,
 or Firebase's edge pins the 404 to a URL that later becomes valid).
+
+#### Season history (Dec 2026)
+
+A past season's page shows its teams, clubs, divisions, squads and Lewis draw **as they were**
+(team ids are reused), while `fixture`, `game` and `scorecardstore` hold every season already.
+Ported from Stockport's REARCH-02 (`docs/hardening/2728-rearch/REARCH-02-season-history.md`
+in `~/league-site`). `migrations/season-history.sql`:
+
+- **One history table per entity, keyed `(season, id)`**: `team_season`, `club_season`,
+  `division_season`, `player_season`, `venue_season`, `lewis_season`. They replaced the
+  `<table><season>` copies (`team20252026` …) that `clone_season()` made, which had no key,
+  drifted from the live schema, and could only be read by splicing the season into a table
+  name. **No contact column** (`playerEmail`, `playerTel`, `authEmail`, `club."contactUs"`)
+  and no site role: `NOT_KEPT` in `tools/season-history-backfill.js`.
+- **Read through the `<entity>_at` views, with the season bound**: history for a past season,
+  the live table for the current one (history rows for the current season are ignored, so an
+  early snapshot can't count twice). `models/seasonAt.js` gives each as a fragment:
+  `` join ${seasonAt.team(season)} "homeTeam" on … ``. **Never build a table name from a
+  season**: `test/no-season-table-names.test.js` fails on one. A season with no history and
+  not current is simply empty.
+- **The rollover is `tools/season-archive.js <season>`** (dry by default, `--commit`),
+  recorded in `season_archive_run`. Run it at the end of the season, after the last squad
+  change and **before the next season's `startDate`**: from that date the old season's pages
+  read history only, and are empty until it runs (they used to fall back to the live
+  tables). The daily missing-scorecards email warns 14 days ahead, and daily once overdue
+  (`season.rolloverDue`). **Do not run `clone_season()` any more.**
+- The old archives stay, unread, until a later migration drops them with `clone_season()`,
+  a season after nothing has read them (not before Sep 2028).
+- **`npm run test:db`** (`test/db/*.db-test.js`) runs against the local copy only, each test
+  in a rolled-back transaction; skipped on any other database. `npm test` has no database.
 
 > Legacy note: older code inlined `new Date().getMonth()` math (and it had drifted
 > — players.js rolled over on 1 Aug, everything else on 1 July). That's all been
@@ -1075,7 +1101,7 @@ tables (places up and down from the `promotion_places` site setting, row 6's
   everywhere. Re-run it after touching `utils/teamStrength.js`, and update the doc's table.
   A settings search that "won" on 2025/26 lost on 2026/27; the settings stay Stockport's.
 - A player's starting point is the division they were registered in **that season**, from
-  the `<season>` archives, unlike the ELO backfill, which uses today's team.
+  season history (`player_at`), unlike the ELO backfill, which uses today's team.
 - **Order checks compare card tiers** (`ORDER_TIERS`: men 1-2, 3-4, 5+; ladies 1-2, 3+),
   not every pair as Stockport's do: men 1 and 2 play the same level games here.
 - The payload names players. **A public page reads only the `public` block, through

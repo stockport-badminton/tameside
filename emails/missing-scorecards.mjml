@@ -59,6 +59,15 @@
     </mj-section>
     <mj-raw><% } %></mj-raw>
 
+    <mj-raw><% if (rollover) { %></mj-raw>
+    <mj-section padding="28px 0 0">
+      <mj-column>
+        <mj-text mj-class="h1">Season rollover</mj-text>
+        <mj-text mj-class="lede" padding="10px 24px 0"><%= rollover %></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-raw><% } %></mj-raw>
+
     <mj-include path="./_footer.mjml" />
   </mj-body>
 </mjml>

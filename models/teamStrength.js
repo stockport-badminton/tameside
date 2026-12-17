@@ -31,41 +31,25 @@ exports.games = async function () {
 }
 
 // Which division each player was registered in, season by season: the rank of the division
-// of the team they were on. Archived seasons from player/team/division<season>, the current
-// one from the live tables. A player on no team still has a gender.
+// of the team they were on, from the season history views (history for past seasons, the
+// live tables for the current one). A player on no team still has a gender. Newest season
+// first, as before: collectGames keeps the last gender it sees per player.
 exports.registrations = async function () {
-  const archived = (await seasonModel.getAll())
-    .map(s => s.name)
-    .filter(name => seasonModel.isValidName(name) && name !== seasonModel.current())
-  const parts = [
-    sql`SELECT ${seasonModel.current()}::text AS season, p.id, p.gender, d.rank AS "divRank"
-        FROM player p LEFT JOIN team t ON t.id = p.team LEFT JOIN division d ON d.id = t.division`,
-  ]
-  for (const name of archived) {
-    parts.push(sql`SELECT ${name}::text AS season, p.id, p.gender, d.rank AS "divRank"
-        FROM ${sql('player' + name)} p
-        LEFT JOIN ${sql('team' + name)} t ON t.id = p.team
-        LEFT JOIN ${sql('division' + name)} d ON d.id = t.division`)
-  }
-  const rows = []
-  for (const q of parts) rows.push(...await q)
+  const rows = await sql`
+    SELECT p.season, p.id, p.gender, d.rank AS "divRank"
+    FROM player_at p
+    LEFT JOIN team_at t ON t.season = p.season AND t.id = p.team
+    LEFT JOIN division_at d ON d.season = p.season AND d.id = t.division
+    ORDER BY p.season DESC, p.id`
   return rows.map(r => ({ season: r.season, id: Number(r.id), gender: r.gender, divRank: r.divRank == null ? null : Number(r.divRank) }))
 }
 
-// Each team's division rank, season by season (archives, then the live table for the
-// current season): where an unknown player in a lineup starts.
+// Each team's division rank, season by season: where an unknown player in a lineup starts.
 exports.teamDivisions = async function () {
-  const archived = (await seasonModel.getAll())
-    .map(s => s.name)
-    .filter(name => seasonModel.isValidName(name) && name !== seasonModel.current())
-  const rows = [...await sql`
-    SELECT ${seasonModel.current()}::text AS season, t.id, d.rank AS "divRank"
-    FROM team t JOIN division d ON d.id = t.division`]
-  for (const name of archived) {
-    rows.push(...await sql`
-      SELECT ${name}::text AS season, t.id, d.rank AS "divRank"
-      FROM ${sql('team' + name)} t JOIN ${sql('division' + name)} d ON d.id = t.division`)
-  }
+  const rows = await sql`
+    SELECT t.season, t.id, d.rank AS "divRank"
+    FROM team_at t JOIN division_at d ON d.season = t.season AND d.id = t.division
+    ORDER BY t.season DESC, t.id`
   return rows.map(r => ({ season: r.season, id: Number(r.id), divRank: Number(r.divRank) }))
 }
 

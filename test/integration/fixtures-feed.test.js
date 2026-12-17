@@ -23,8 +23,8 @@ const ROW2 = { ...ROW, id: 9002, homeTeam: 'Hyde C', awayTeam: 'Mellor B', divis
 
 let calls;
 let realHasSnapshot;
-before(() => { realHasSnapshot = seasonModel.hasSnapshot; seasonModel.hasSnapshot = async (s) => s === '20232024'; });
-after(() => { seasonModel.hasSnapshot = realHasSnapshot; });
+before(() => { realHasSnapshot = seasonModel.hasHistory; seasonModel.hasHistory = async (s) => s === '20232024'; });
+after(() => { seasonModel.hasHistory = realHasSnapshot; });
 afterEach(() => clearModels());
 
 function stub(rows = [ROW, ROW2]) {

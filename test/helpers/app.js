@@ -38,6 +38,8 @@ seasonModel.init = async () => ({ current: '20242025', previous: '20232024' });
 seasonModel.getAll = async () => [];
 seasonModel.current = () => '20242025';
 seasonModel.previous = () => '20232024';
+// Read by the daily missing-scorecards email; a test that wants a rollover notice sets it.
+seasonModel.rolloverDue = async () => null;
 
 // Call-time override registry, keyed "ModelName.method".
 const overrides = new Map();

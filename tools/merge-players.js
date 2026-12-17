@@ -14,8 +14,8 @@
 //   - [x] KEEP <- DROP | ...description... | name: First Family
 // and only ticked lines are merged. `name:` is the name the kept record ends up with.
 //
-// WHICH ID SURVIVES: the OLDER one. The player<season> archives are copies of the whole
-// player table, so an old id has a row in every archive since 2023/24 and a new id is
+// WHICH ID SURVIVES: the OLDER one. Each season's history (player_season) is a copy of the
+// whole player table, so an old id has a row in every season since 2023/24 and a new id is
 // missing from seasons before it was created — keeping the new id would leave those
 // seasons' history pages joining to nothing.
 //
@@ -29,8 +29,9 @@
 //     and officer flags the stronger of the two, earliest registration date, chosen name;
 //  3. re-points every reference: fixture's 12 slots, game's 4 players, scorecardstore's 28
 //     slots, team.captain, club.clubSec/matchSec, player_auth_email.player;
-//  4. archives: where the dropped id has a season row on a real team and the kept row does
-//     not, that season's team/club/rank move to the kept row; the dropped row is removed;
+//  4. history (player_season): where the dropped id has a season row on a real team and the
+//     kept row does not, that season's team/club/rank move to the kept row; the dropped
+//     row is removed. The old player<season> archives are not touched: nothing reads them;
 //  5. deletes the dropped player, then checks nothing anywhere still references it — if
 //     anything does, the whole merge rolls back.
 //
@@ -60,9 +61,9 @@ const ROLE_RANK = { superadmin: 2, admin: 1 };
 const fullName = p => `${String(p.first_name || '').trim()} ${String(p.family_name || '').trim()}`.trim();
 const onRealTeam = p => p.team != null && p.club != null && Number(p.club) !== NO_CLUB && p.teamName && p.teamName !== 'No Team';
 
-async function archiveTables(db) {
-  return (await db`SELECT table_name FROM information_schema.tables
-                    WHERE table_schema = 'public' AND table_name ~ '^player20[0-9]{6}$' ORDER BY 1`).map(r => r.table_name);
+// The seasons with player history (player_season), oldest first.
+async function historySeasons(db) {
+  return (await db`SELECT DISTINCT season FROM player_season ORDER BY 1`).map(r => r.season);
 }
 
 async function getPlayer(db, id, lock) {
@@ -88,7 +89,7 @@ async function references(db, id, archives) {
     login: await n(db`SELECT count(*)::int n FROM player_auth_email WHERE player = ${id}`),
     archive: 0,
   };
-  for (const t of archives) out.archive += await n(db`SELECT count(*)::int n FROM ${sql(t)} WHERE id = ${id}`);
+  for (const s of archives) out.archive += await n(db`SELECT count(*)::int n FROM player_season WHERE season = ${s} AND id = ${id}`);
   return out;
 }
 
@@ -130,22 +131,22 @@ async function mergeOne(db, keepId, dropId, nameOverride, archives) {
   await db`UPDATE player_auth_email SET player = ${keepId} WHERE player = ${dropId}`;
 
   const seasons = [];
-  for (const t of archives) {
-    const [ka] = await db`SELECT id, team, club FROM ${sql(t)} WHERE id = ${keepId}`;
-    const [da] = await db`SELECT id, team, club, rank FROM ${sql(t)} WHERE id = ${dropId}`;
+  for (const s of archives) {
+    const [ka] = await db`SELECT id, team, club FROM player_season WHERE season = ${s} AND id = ${keepId}`;
+    const [da] = await db`SELECT id, team, club, rank FROM player_season WHERE season = ${s} AND id = ${dropId}`;
     if (!da) continue;
     if (!ka) {
-      await db`UPDATE ${sql(t)} SET id = ${keepId} WHERE id = ${dropId}`;
-      seasons.push(t.slice(6) + ' (row moved)');
+      await db`UPDATE player_season SET id = ${keepId} WHERE season = ${s} AND id = ${dropId}`;
+      seasons.push(s + ' (row moved)');
       continue;
     }
     const dReal = da.team != null && da.club != null && Number(da.club) !== NO_CLUB;
     const kReal = ka.team != null && ka.club != null && Number(ka.club) !== NO_CLUB;
     if (dReal && !kReal) {
-      await db`UPDATE ${sql(t)} SET team = ${da.team}, club = ${da.club}, rank = ${da.rank} WHERE id = ${keepId}`;
-      seasons.push(t.slice(6) + ' (team taken)');
+      await db`UPDATE player_season SET team = ${da.team}, club = ${da.club}, rank = ${da.rank} WHERE season = ${s} AND id = ${keepId}`;
+      seasons.push(s + ' (team taken)');
     }
-    await db`DELETE FROM ${sql(t)} WHERE id = ${dropId}`;
+    await db`DELETE FROM player_season WHERE season = ${s} AND id = ${dropId}`;
   }
 
   await db`DELETE FROM player WHERE id = ${dropId}`;
@@ -211,7 +212,7 @@ async function main() {
   const chained = plan.find(p => drops.includes(p.keep));
   if (chained) throw new Error(`#${chained.keep} is both kept and dropped — merge those in two passes`);
   console.log(`${plan.length} ticked merge(s)\n`);
-  const archives = await archiveTables(sql);
+  const archives = await historySeasons(sql);
 
   if (MODE === '--dry') {
     for (const p of plan) {

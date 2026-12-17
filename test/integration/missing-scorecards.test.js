@@ -9,6 +9,7 @@ const request = require('supertest');
 
 const { app, setModel, clearModels } = require('../helpers/app');
 const mailer = require('../../utils/mailer');
+const seasonModel = require('../../models/season');
 
 // The result-post queue rides on this email (models/socialResultPost.js). Empty unless a
 // test says otherwise, so nothing here reaches the database.
@@ -71,7 +72,7 @@ describe('GET /tasks/missing-scorecards', () => {
       setModel('Fixture', 'getCardsDueToday', async (days) => { askedFor = days; return [ROW]; });
       const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
       assert.strictEqual(res.status, 200);
-      assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0 });
+      assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null });
       assert.strictEqual(askedFor, 6);
       assert.strictEqual(sent.length, 1);
       assert.deepStrictEqual(sent[0].To, [{ Email: mailer.RESULTS_MAILBOX }]);
@@ -106,11 +107,34 @@ describe('GET /tasks/missing-scorecards', () => {
         problem: 'Meta refused the Instagram publish: nope' },
     ]);
     const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
-    assert.deepStrictEqual(res.body, { sent: true, fixtures: 0, socialPosts: 1 });
+    assert.deepStrictEqual(res.body, { sent: true, fixtures: 0, socialPosts: 1, rollover: null });
     assert.strictEqual(sent[0].Subject, '1 result post to check');
     assert.match(sent[0].TextPart, /Hyde A v Shell A \(instagram\): Meta refused/);
     assert.match(sent[0].HTMLPart, /1 result post to check/);
     assert.doesNotMatch(sent[0].HTMLPart, /missing scorecard/, 'the empty half is left out');
+  }));
+
+  it('warns of a season rollover due, and sends for it alone', withEnv({ MISSING_SCORECARDS_TOKEN: TOKEN }, async () => {
+    const sent = captureMail();
+    setModel('Fixture', 'getCardsDueToday', async () => []);
+    mock.method(seasonModel, 'rolloverDue', async () => ({ season: '20262027', overdue: false, startsOn: '2027-06-30' }));
+    const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
+    assert.strictEqual(res.body.sent, true);
+    assert.match(res.body.rollover, /starts on 2027-06-30\. Archive 2026\/27/);
+    assert.strictEqual(sent[0].Subject, 'season rollover');
+    assert.match(sent[0].TextPart, /node tools\/season-archive\.js 20262027/);
+    assert.match(sent[0].HTMLPart, /Season rollover/);
+  }));
+
+  it('says when last season was never archived, and a failed check costs only its section', withEnv({ MISSING_SCORECARDS_TOKEN: TOKEN }, async () => {
+    const sent = captureMail();
+    setModel('Fixture', 'getCardsDueToday', async () => []);
+    const due = mock.method(seasonModel, 'rolloverDue', async () => ({ season: '20252026', overdue: true }));
+    await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
+    assert.match(sent[0].TextPart, /2025\/26 has no season history.*--late/s);
+    due.mock.mockImplementation(async () => { throw new Error('relation does not exist'); });
+    const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
+    assert.strictEqual(res.body.sent, false);
   }));
 
   it('a broken queue read costs only its own section', withEnv({ MISSING_SCORECARDS_TOKEN: TOKEN }, async () => {
@@ -118,7 +142,7 @@ describe('GET /tasks/missing-scorecards', () => {
     setModel('Fixture', 'getCardsDueToday', async () => [ROW]);
     setModel('SocialResultPost', 'needingAttention', async () => { throw new Error('relation does not exist'); });
     const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
-    assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0 });
+    assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null });
     assert.strictEqual(sent[0].Subject, '1 missing scorecard');
   }));
 });

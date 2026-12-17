@@ -85,6 +85,8 @@ module.exports = {
       { match: 'Hyde A v Shell A', target: 'instagram',
         problem: 'the run did not finish, so it may be live' },
     ],
+    rollover: 'The next season starts on 2027-06-30. Archive 2026/27 before then: '
+      + 'node tools/season-archive.js 20262027.',
     daysAgo: 6,
     whyReceiving: 'You are receiving this because you are the league&rsquo;s results secretary '
       + 'and a scorecard or a result post needs attention.',

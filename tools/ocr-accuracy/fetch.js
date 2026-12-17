@@ -25,8 +25,8 @@ const scan = require(GEN + '/results.json');
   const arch = {};
   for (const s of ['20242025','20252026']) {
     arch[s] = {
-      teams: await sql`select id,name,division,club,rank from ${sql('team'+s)}`,
-      players: await sql`select id,first_name,family_name,gender,team,club from ${sql('player'+s)}`,
+      teams: await sql`select id,name,division,club,rank from team_season where season = ${s} order by id`,
+      players: await sql`select id,first_name,family_name,gender,team,club from player_season where season = ${s} order by id`,
     };
   }
   const outstanding = await sql`select f.id, f."homeTeam", f."awayTeam", f.date, f.status from fixture f join season on season.name='20262027' and f.date > season."startDate" where status like 'outstanding'`;

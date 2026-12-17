@@ -14,6 +14,7 @@
 
 const Fixture = require('../models/fixture');
 const SocialResultPost = require('../models/socialResultPost');
+const seasonModel = require('../models/season');
 const mailer = require('../utils/mailer');
 
 // Report a match this many days after it was played. Same as Stockport.
@@ -53,6 +54,28 @@ async function socialPostsNeedingAttention() {
 }
 
 /**
+ * A season rollover due or missed (models/season.js rolloverDue), as one line of text, or
+ * null. Fails soft, like the queue read above.
+ */
+async function rolloverNotice() {
+  try {
+    const r = await seasonModel.rolloverDue();
+    if (!r) return null;
+    const label = `${r.season.slice(0, 4)}/${r.season.slice(6)}`;
+    return r.overdue
+      ? `${label} has no season history, so its past-season pages are empty. Run `
+        + `node tools/season-archive.js ${r.season} --late, if nobody has edited teams or `
+        + `squads for the new season yet (see the tool's header if they have).`
+      : `The next season starts on ${r.startsOn}. Archive ${label} before then, after the `
+        + `last squad change and before anyone edits teams for the next one: `
+        + `node tools/season-archive.js ${r.season}.`;
+  } catch (err) {
+    console.error(`[missing-scorecards] could not check the season rollover: ${err.message}`);
+    return null;
+  }
+}
+
+/**
  * Build and send the email. Returns what it did; a day with nothing missing is a
  * successful run that sends nothing.
  */
@@ -60,11 +83,12 @@ exports.sendMissingScorecards = async function () {
   const rows = await Fixture.getCardsDueToday(DAYS_AGO);
   const fixtures = rows.map(r => ({ date: r.dateLabel, homeTeam: r.homeTeam, awayTeam: r.awayTeam }));
   const socialPosts = await socialPostsNeedingAttention();
+  const rollover = await rolloverNotice();
 
   // Nothing outstanding is not worth an email. Stockport's original 500'd here — the daily
   // job failed precisely on the days when everything was in order.
-  if (!fixtures.length && !socialPosts.length) {
-    return { sent: false, reason: 'no missing scorecards', fixtures: 0, socialPosts: 0 };
+  if (!fixtures.length && !socialPosts.length && !rollover) {
+    return { sent: false, reason: 'no missing scorecards', fixtures: 0, socialPosts: 0, rollover: null };
   }
 
   const n = fixtures.length;
@@ -73,6 +97,7 @@ exports.sendMissingScorecards = async function () {
   const subject = [
     n && `${n} missing scorecard${n === 1 ? '' : 's'}`,
     p && `${p} result post${p === 1 ? '' : 's'} to check`,
+    rollover && 'season rollover',
   ].filter(Boolean).join(', ');
   const text = [
     ...(n ? [
@@ -86,6 +111,7 @@ exports.sendMissingScorecards = async function () {
       '',
       ...socialPosts.map(s => `  ${s.match} (${s.target}): ${s.problem}`),
     ] : []),
+    ...(rollover ? [...((n || p) ? [''] : []), rollover] : []),
   ].join('\n');
 
   await mailer.send({
@@ -97,6 +123,7 @@ exports.sendMissingScorecards = async function () {
     data: {
       fixtures,
       socialPosts,
+      rollover,
       daysAgo: DAYS_AGO,
       whyReceiving: 'You are receiving this because you are the league&rsquo;s results '
         + 'secretary and a scorecard or a result post needs attention.',
@@ -104,5 +131,5 @@ exports.sendMissingScorecards = async function () {
     customId: 'MissingScorecards',
   });
 
-  return { sent: true, fixtures: n, socialPosts: p };
+  return { sent: true, fixtures: n, socialPosts: p, rollover };
 };

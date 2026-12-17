@@ -52,21 +52,17 @@ exports.team_search = function(req,res,next) {
 
 // GET /lewis-shield and /lewis-shield/:season
 //
-// The season name is appended to build `lewis<season>` / `team<season>`, so an
-// unrecognised one has to be rejected here. Sentry TAMESIDE-NODE-4 was
-// `relation "lewisnull" does not exist` from /lewis-shield/null: `!searchTerms.season`
-// in getLewis treats the *string* "null" as present, so it built `lewisnull` and 500d.
-// A well-formed name with no archived draw (e.g. /lewis-shield/20102011 — snapshots only
-// start at 2023-24) 500d the same way, so check the format and the table's existence.
-// Either way it's a bad URL, not a server fault: 404.
+// A season with no draw in history is a bad URL, not a server fault: 404. That covers
+// /lewis-shield/null (Sentry TAMESIDE-NODE-4, when the name was built into a table name:
+// `relation "lewisnull" does not exist`), a season that never ran the competition, and
+// the current season by name, whose draw is /lewis-shield.
 exports.lewis_draw = async function(req, res,next) {
   let searchObj = {}
   if (req.params.season !== undefined){
     if (!seasonModel.isValidName(req.params.season)) return render404(req, res);
 
-    // Format is fine, but a season can be well-formed and still have no archived draw.
-    // hasLewis is cached, so this costs one information_schema probe per distinct name
-    // per process, and answers false rather than throwing if the probe itself fails.
+    // Format is fine, but a season can be well-formed and still have no draw. hasLewis is
+    // cached per name, and answers false rather than throwing if the probe itself fails.
     try {
       if (!await seasonModel.hasLewis(req.params.season)) return render404(req, res);
     } catch (err) {

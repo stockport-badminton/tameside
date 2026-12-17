@@ -1,5 +1,6 @@
 const { sql } = require('../utils/db_connect');
 const seasonModel = require('./season');
+const seasonAt = require('./seasonAt');
 const lewisBracket = require('../utils/lewisBracket');
 
 // POST
@@ -275,22 +276,15 @@ exports.setDivision = async function(teamId,divisionId,done){
 // PATCH
 
 exports.getLewis = async function(searchTerms,done){
-  var season = ""
   var seasonVal = seasonModel.current()
 
-  if (!searchTerms.season){
-    console.log("no season");
-  }
-  else {
-    // Defence in depth: this appends the name to build `lewis<season>` /
-    // `team<season>`, so a malformed one must never reach Postgres. The caller
-    // (teamController.lewis_draw) 404s first, but the check belongs here too —
-    // the string "null" from /lewis-shield/null is truthy, passed the `!season`
-    // test above, and produced `relation "lewisnull" does not exist`.
+  if (searchTerms.season) {
+    // Input validation: the string "null" from /lewis-shield/null is truthy. The caller
+    // (teamController.lewis_draw) 404s first. The season is bound into lewis_at/team_at,
+    // so a bad name can no longer reach SQL as a table name either way.
     if (!seasonModel.isValidName(searchTerms.season)) {
       return done(new Error(`Invalid season name: ${searchTerms.season}`));
     }
-    season = searchTerms.season;
     seasonVal = searchTerms.season;
   }
   let rows = await sql`SELECT 
@@ -301,14 +295,14 @@ exports.getLewis = async function(searchTerms,done){
     lewis."drawPos",
     season."lewisPrelims"
 FROM
-    ${sql ("lewis" + season)} lewis join
-    ${sql ("team" + season)} "homeTeam" on lewis."homeTeam" = "homeTeam".id join
-    ${sql ("team" + season)} "awayTeam" on lewis."awayTeam" = "awayTeam".id join 
-    season on season.name  = ${seasonVal}`.catch(err => {
+    ${seasonAt.lewis(seasonVal)} lewis join
+    ${seasonAt.team(seasonVal)} "homeTeam" on lewis."homeTeam" = "homeTeam".id join
+    ${seasonAt.team(seasonVal)} "awayTeam" on lewis."awayTeam" = "awayTeam".id join 
+    season on season.name  = ${seasonVal}
+  ORDER BY lewis."drawPos"`.catch(err => {
       return done(err)
     })
-    // If the query errored (e.g. no lewis<season> table for that season), the
-    // .catch above already called done(err); bail out so we don't call done a
+    // If the query errored, the .catch above already called done(err); bail out so we don't call done a
     // second time with undefined rows (which crashed the caller's .reduce).
     if (!rows) return;
     done(null,rows);

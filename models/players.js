@@ -1,30 +1,9 @@
 const { sql } = require('../utils/db_connect');
 const levenshtein = require('js-levenshtein');
 const seasonModel = require('./season');
+const seasonAt = require('./seasonAt');
 const { rankByName } = require('../utils/nameMatch');
 
-// The archived player<season> snapshots predate the ELO work by varying amounts:
-// player20242025 and player20252026 carry a rating column, player20232024 does not
-// (the ELO port added it to the live table and the two newer snapshots, and missed
-// the oldest). Selecting "player"."rating" against a snapshot without it fails the
-// whole query, which 500'd every stats page for that season - and before the
-// double-callback guards below, took the process down with it.
-//
-// So probe the snapshot instead of assuming, and cache per table for the process
-// lifetime (add the column later and a restart picks it up, same as season.js).
-// `season` is '' for the current season, which reads the live tables.
-const _snapshotHasRating = {};
-async function snapshotHasRating(season) {
-  const table = 'player' + season;
-  if (_snapshotHasRating[table] === undefined) {
-    const rows = await sql`
-      SELECT 1 FROM information_schema.columns
-      WHERE table_name = ${table} AND column_name = 'rating'`
-      .catch(() => []);
-    _snapshotHasRating[table] = rows.length > 0;
-  }
-  return _snapshotHasRating[table];
-}
 
 
 // POST
@@ -192,16 +171,12 @@ exports.getNamesClubsTeams = async function(searchTerms,done){
       }
     }
 
-    // Two bugs here, the same pair fixed in newGetPairStats (see the note at its
-    // checkSeason): checkSeason is async, so without the await this read `!Promise` —
-    // always false — and any season in the URL was accepted unvalidated, including the
-    // current one, which checkSeason deliberately rejects so the live tables are used.
-    // And checkSeason only vets the *shape* of the name; snapshots only exist from
-    // 2023-24, so a plausible name in the gap suffixed a player<season> that Postgres
-    // answers 42P01 for, which killed the process rather than 500ing.
+    // A season named in the URL is used only if it is well-formed and has history; anything
+    // else (the current season by name, a plausible name in the gap) lists the current
+    // season. The season is bound into the *_at views, never built into a table name.
     if (searchTerms.season === undefined
         || !await checkSeason(searchTerms.season)
-        || !await seasonModel.hasSnapshot(searchTerms.season)){
+        || !await seasonModel.hasHistory(searchTerms.season)){
       //console.log("no season");
     }
     else {
@@ -211,13 +186,13 @@ exports.getNamesClubsTeams = async function(searchTerms,done){
     
     let result
     try {
-    result = await sql`select * from (select "playerId", a.name, gender, date_of_registration, a.rank, club.id as "clubId", club.name as "clubName", "teamName", "teamId" from (SELECT player.id as "playerId", concat(first_name, ' ', family_name) as name, gender, date_of_registration, player.rank, team.id as "teamId", team.name as "teamName", player.club as "clubId" from ${sql("player" + season)} player join ${sql("team" + season)} team on team.id = player.team
+    result = await sql`select * from (select "playerId", a.name, gender, date_of_registration, a.rank, club.id as "clubId", club.name as "clubName", "teamName", "teamId" from (SELECT player.id as "playerId", concat(first_name, ' ', family_name) as name, gender, date_of_registration, player.rank, team.id as "teamId", team.name as "teamName", player.club as "clubId" from ${seasonAt.player(season || seasonModel.current())} player join ${seasonAt.team(season || seasonModel.current())} team on team.id = player.team
     ${
         searchTerms.name !== undefined 
         ? sql`AND (player.first_name like ${searchTerms.name.substr(0,1)+"%"} OR player.family_name like ${searchTerms.name.substr(0,1)+"%"})`
         : sql``
     }
-    ) as a join ${sql("club" + season)} club on a."clubId" = club.id ) as b where
+    ) as a join ${seasonAt.club(season || seasonModel.current())} club on a."clubId" = club.id ) as b where
     ${
         searchTerms.club !== undefined 
         ? sql`"clubName" like ${searchTerms.club}`
@@ -513,13 +488,12 @@ exports.newGetPlayerStats = async function(searchObj,done){
     }
   }
 
-  // checkSeason vets the shape of the name only. Snapshots start at 2023-24, so a
-  // plausible name in the gap suffixed a player<season>/team<season> that does not
-  // exist — 42P01, and a process kill rather than a 500. See seasonModel.hasSnapshot.
+  // A named season is used only if it is well-formed and has history; anything else gives
+  // the current season. The season is bound into the *_at views (models/seasonAt.js).
   let seasonVal
   if (searchObj.season === undefined
       || !await checkSeason(searchObj.season)
-      || !await seasonModel.hasSnapshot(searchObj.season)){
+      || !await seasonModel.hasHistory(searchObj.season)){
     seasonVal = seasonString
     season = ""
     console.log("no season");
@@ -528,8 +502,6 @@ exports.newGetPlayerStats = async function(searchObj,done){
     season = searchObj.season;
     seasonVal = searchObj.season;
   }
-  // Older snapshots have no rating column - see snapshotHasRating at the top.
-  const hasRating = await snapshotHasRating(season);
   if (!searchObj.division){
     console.log("no division id");
     whereValue.push("%");
@@ -601,9 +573,9 @@ exports.newGetPlayerStats = async function(searchObj,done){
       END AS "gameType"
     FROM
       "seasonFixtureGame"
-      JOIN ${sql ("player" + season)} "homePlayer1" ON "seasonFixtureGame"."homePlayer1" = "homePlayer1".id
+      JOIN ${seasonAt.player(seasonVal)} "homePlayer1" ON "seasonFixtureGame"."homePlayer1" = "homePlayer1".id
       AND "seasonFixtureGame"."homePlayer1" != 0
-      JOIN ${sql ("player" + season)} "homePlayer2" ON "seasonFixtureGame"."homePlayer2" = "homePlayer2".id
+      JOIN ${seasonAt.player(seasonVal)} "homePlayer2" ON "seasonFixtureGame"."homePlayer2" = "homePlayer2".id
       AND "seasonFixtureGame"."homePlayer2" != 0
       AND "homePlayer2" != 0
   ),
@@ -628,7 +600,7 @@ exports.newGetPlayerStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      join ${sql ("team" + season)} team on "homeTeam" = team.id
+      join ${seasonAt.team(seasonVal)} team on "homeTeam" = team.id
     UNION all
     SELECT
       "gameTypeGender".id,
@@ -650,7 +622,7 @@ exports.newGetPlayerStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      join ${sql ("team" + season)} team on "homeTeam" = team.id
+      join ${seasonAt.team(seasonVal)} team on "homeTeam" = team.id
     UNION all
     select
       "gameTypeGender".id,
@@ -672,7 +644,7 @@ exports.newGetPlayerStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      join ${sql ("team" + season)} team on "homeTeam" = team.id
+      join ${seasonAt.team(seasonVal)} team on "homeTeam" = team.id
     UNION all
     select
       "gameTypeGender".id,
@@ -694,7 +666,7 @@ exports.newGetPlayerStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      join ${sql ("team" + season)} team on "homeTeam" = team.id
+      join ${seasonAt.team(seasonVal)} team on "homeTeam" = team.id
   )
 SELECT
   CONCAT(
@@ -713,10 +685,10 @@ SELECT
   (sum("gamesPlayed") + sum("gamesWon")) - (sum("gamesPlayed") - sum("gamesWon")) as "Points",
   club.name AS "clubName",
   MIN(team.name) AS "teamName"
-  ${ hasRating ? sql`, "player"."rating"` : sql`` }
+  , "player"."rating"
 FROM
   "gameSummary"
-  JOIN ${sql ("player" + season)} "player" ON "playerId" = "player".id
+  JOIN ${seasonAt.player(seasonVal)} "player" ON "playerId" = "player".id
   ${
     searchObj.gender !== undefined 
     ? sql`AND "player"."gender" Like ${searchObj.gender}`
@@ -732,7 +704,7 @@ FROM
   ? sql`AND team.division = ${searchObj.division}`
   : sql``
 }
-  JOIN ${sql ("club" + season)} club ON club.id = "player".club
+  JOIN ${seasonAt.club(seasonVal)} club ON club.id = "player".club
   ${
     searchObj.club !== undefined 
     ? sql`AND club.name LIKE ${searchObj.club}`
@@ -750,7 +722,7 @@ GROUP BY
   "playername",
   "playergender",
   "clubName"
-  ${ hasRating ? sql`, "rating"` : sql`` }
+  , "rating"
 ORDER BY
   "Points" DESC;
 `.catch(err => {
@@ -809,19 +781,13 @@ exports.newGetPairStats = async function(searchObj,done){
     }
   }
 
-  // checkSeason is async: without the await this read `!Promise` - always false -
-  // so any season in the URL was accepted unvalidated, including the *current*
-  // one. checkSeason deliberately rejects the current season so the live tables
-  // are used; skipping it meant /pair-stats/<current season> built snapshot table
-  // names that don't exist and 500'd. newGetPlayerStats awaits it correctly.
-  //
-  // The hasSnapshot check closes the other half: checkSeason vets the shape of the name
-  // only, and snapshots start at 2023-24, so a plausible name in the gap still built a
-  // table that doesn't exist. See seasonModel.hasSnapshot.
+  // As newGetPlayerStats: a named season is used only if it is well-formed and has
+  // history; anything else gives the current season. (checkSeason is async: without the
+  // await this once read `!Promise`, always false, and accepted any season unvalidated.)
   let seasonVal
   if (searchObj.season === undefined
       || !await checkSeason(searchObj.season)
-      || !await seasonModel.hasSnapshot(searchObj.season)){
+      || !await seasonModel.hasHistory(searchObj.season)){
     seasonVal = seasonString
     season = ""
     console.log("no season");
@@ -830,8 +796,6 @@ exports.newGetPairStats = async function(searchObj,done){
     season = searchObj.season;
     seasonVal = searchObj.season;
   }
-  // Older snapshots have no rating column - see snapshotHasRating at the top.
-  const hasRating = await snapshotHasRating(season);
 
   
     let result = await sql`with
@@ -881,9 +845,9 @@ exports.newGetPairStats = async function(searchObj,done){
       "homePlayer1"."gender" AS "playergender"
     FROM
       "seasonFixtureGame"
-      JOIN ${sql ("player" + season)} "homePlayer1" ON "seasonFixtureGame"."homePlayer1" = "homePlayer1".id
+      JOIN ${seasonAt.player(seasonVal)} "homePlayer1" ON "seasonFixtureGame"."homePlayer1" = "homePlayer1".id
       AND "seasonFixtureGame"."homePlayer1" != 0
-      JOIN ${sql ("player" + season)} "homePlayer2" ON "seasonFixtureGame"."homePlayer2" = "homePlayer2".id
+      JOIN ${seasonAt.player(seasonVal)} "homePlayer2" ON "seasonFixtureGame"."homePlayer2" = "homePlayer2".id
       AND "seasonFixtureGame"."homePlayer2" != 0
       AND "homePlayer2" != 0
   ),
@@ -915,7 +879,7 @@ exports.newGetPairStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      JOIN ${sql ("team" + season)} team ON "homeTeam" = team.id
+      JOIN ${seasonAt.team(seasonVal)} team ON "homeTeam" = team.id
     UNION ALL
     SELECT
       "gameTypeGender".id,
@@ -944,7 +908,7 @@ exports.newGetPairStats = async function(searchObj,done){
       team."division"
     FROM
       "gameTypeGender"
-      JOIN ${sql ("team" + season)} team ON "homeTeam" = team.id
+      JOIN ${seasonAt.team(seasonVal)} team ON "homeTeam" = team.id
   )
 SELECT
   concat(
@@ -958,9 +922,7 @@ SELECT
   ) as "Pairing",
   "player1Id",
   "player2Id",
-  ${ hasRating
-     ? sql`("Player1"."rating" + "Player2"."rating") / 2`
-     : sql`NULL` } as "pairRating",
+  ("Player1"."rating" + "Player2"."rating") / 2 as "pairRating",
   SUM("forPoints") AS "forPoints",
   SUM("againstPoints") AS "againstPoints",
   SUM("gamesWon") AS "gamesWon",
@@ -977,9 +939,9 @@ FROM
     FROM
       "PairsgameSummary"
   ) AS a
-  JOIN ${sql ("player" + season)} "Player1" ON "Player1".id = a."player1Id"
-  JOIN ${sql ("player" + season)} "Player2" ON "Player2".id = a."player2Id"
-  JOIN ${sql ("team" + season)} team ON team.id = a.team
+  JOIN ${seasonAt.player(seasonVal)} "Player1" ON "Player1".id = a."player1Id"
+  JOIN ${seasonAt.player(seasonVal)} "Player2" ON "Player2".id = a."player2Id"
+  JOIN ${seasonAt.team(seasonVal)} team ON team.id = a.team
    ${
     searchObj.division !== undefined 
     ? sql`AND team.division = ${searchObj.division}`
@@ -990,7 +952,7 @@ FROM
     ? sql`AND team.name LIKE ${searchObj.team}`
     : sql`AND team.name LIKE '%'`
 }
-  JOIN ${sql ("club" + season)} club ON club.id = "Player1".club
+  JOIN ${seasonAt.club(seasonVal)} club ON club.id = "Player1".club
   ${
     searchObj.club !== undefined 
     ? sql`AND club.name LIKE ${searchObj.club}`
@@ -1007,7 +969,7 @@ GROUP BY
   "player2Id",
   "clubName",
   "gameType"
-  ${ hasRating ? sql`, "pairRating"` : sql`` }
+  , "pairRating"
 ORDER BY
   "winRate" DESC,
   "Points" DESC`.catch(err => {

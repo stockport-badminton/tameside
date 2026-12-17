@@ -1,3 +1,8 @@
+-- SUPERSEDED (Dec 2026): the rollover is tools/season-archive.js, which writes the season's
+-- rows into the history tables (migrations/season-history.sql) and records the run. Do not
+-- run `select clone_season(...)` again: nothing reads the <table><season> copies it makes.
+-- The function is dropped with the old archives, a season after nothing reads them.
+--
 -- Seasonal table cloning.
 -- Installs clone_season(suffix, tables[]): for each base table, creates a
 -- year-suffixed archive copy (structure + data) if it doesn't already exist,

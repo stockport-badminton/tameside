@@ -55,16 +55,12 @@ exports.init = async function () {
 
   try {
     const current = seasonModel.current();
-    // Only seasons we can actually serve: the current one (which reads the live
-    // tables) plus any with an archived team<season> snapshot. Offering a season
-    // without either would 500 the page it links to.
+    // Only seasons with something to show: the current one (the live tables) plus any
+    // with history (team_season).
     const rows = await sql`
       SELECT s.name FROM season s
       WHERE s.name = ${current}
-         OR EXISTS (
-              SELECT 1 FROM information_schema.tables t
-              WHERE t.table_name = 'team' || s.name
-            )
+         OR EXISTS (SELECT 1 FROM team_season t WHERE t.season = s.name)
       ORDER BY s."startDate" DESC`;
     // The current season is the empty-value option in the select rather than an
     // entry here, so picking it produces a clean URL with no season segment. It

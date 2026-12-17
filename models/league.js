@@ -1,5 +1,6 @@
 const { sql, withRetry } = require('../utils/db_connect');
 const seasonModel = require('./season');
+const seasonAt = require('./seasonAt');
 
 // POST
 
@@ -38,22 +39,10 @@ const seasonModel = require('./season');
   
 
 exports.getLeagueTable = async function(division,season,done){
-  // Declared: as a global it outlived the request, and the withRetry thunk below reads
-  // it again on a retry, by which time another request may have set it.
-  let seasonName
-  if (season === undefined){
-    seasonName = ''
-    season = seasonModel.current();
-  }
-  else {
-    // Only archived seasons have a team<season> snapshot. This used to trust the URL
-    // and suffix unconditionally, so /tables/:division/<current season> asked for a
-    // team20262027 that has never existed, and so did any junk season name — both a
-    // 500. Fall back to the live tables when there's no snapshot; the season filter
-    // further down still applies, so a name matching no season gives an empty table,
-    // which is the right answer rather than an error.
-    seasonName = await seasonModel.hasSnapshot(season) ? season : ''
-  }
+  // The teams as they were that season (team_at: history, or the live table for the
+  // current one), with the season bound. A name with no history and no fixtures gives an
+  // empty table, which is the right answer rather than an error.
+  if (season === undefined) season = seasonModel.current();
   division = division.replace('-',' ');
   // Lewis Shield ties (fixture.lewis_round) are counted: each is also a league meeting, one
   // of the pair's two legs, and its games-won result is the league result. Only who goes
@@ -113,17 +102,7 @@ FROM (
                     a."teamId"
             ) AS b
             JOIN
-            ${
-                /* The alias has to sit OUTSIDE sql(), as it does in getAllLeagueTables
-                 * below. postgres.js escapes a sql(string) as a single identifier
-                 * (types.js escapeIdentifier: quote it, double any embedded quotes), so
-                 * sql("team"+seasonName+" as team") asked for one relation literally
-                 * named `team20242025 as team` and every archived-season request to
-                 * /tables/:division/:season 500'd on "relation does not exist". */
-                seasonName != ""
-                ? sql`${sql("team"+seasonName)} as team`
-                : sql`team`
-            }
+            ${seasonAt.team(season)} as team
         on
             team."id" = b."teamId"
     ) AS c
@@ -146,18 +125,8 @@ ORDER BY "gamesWon" DESC
 }
 
 exports.getAllLeagueTables = async function(season,done){
-  // Declared: as a global it outlived the request, and the withRetry thunk below reads
-  // it again on a retry, by which time another request may have set it.
-  let seasonName
-  if (season === undefined){
-    seasonName = ''
-    season = seasonModel.current()
-  }
-  else {
-    // See the note in getLeagueTable above — same trap, and this one suffixes
-    // division<season> too.
-    seasonName = await seasonModel.hasSnapshot(season) ? season : ''
-  }
+  // As getLeagueTable: that season's teams and divisions, season bound.
+  if (season === undefined) season = seasonModel.current()
   // /tables/All. Retried on a dead connection — see the note in getLeagueTable above.
  try {
   const result = await withRetry(() => sql`select
@@ -191,20 +160,12 @@ exports.getAllLeagueTables = async function(season,done){
   ) as played,
   min(team."divRank") as "divRank"
 from
-${
-    seasonName != "" 
-    ? sql`${sql("team"+seasonName)} as team`
-    : sql`team`
-}
+${seasonAt.team(season)} as team
   join fixture on (
     team.id = fixture."homeTeam"
     OR team.id = fixture."awayTeam"
   )
-  join ${
-    seasonName != "" 
-    ? sql`${sql("division"+seasonName)} as division`
-    : sql`division`
-} on team.division = division.id
+  join ${seasonAt.division(season)} as division on team.division = division.id
   join season on (
     fixture.date > season."startDate"
     AND fixture.date < season."endDate"
