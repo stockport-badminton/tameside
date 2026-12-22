@@ -43,3 +43,6 @@ static/css/style.css
 .preview-emails/
 tools/demo-video/generated/
 tools/ocr-accuracy/generated/
+
+# The original photographs and masks behind the division artwork: un-abstracted, so never committed (BL-03).
+tools/artwork/source/

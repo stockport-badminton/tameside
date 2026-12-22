@@ -58,6 +58,11 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
+**Landed 22 Dec 2026: social cards built from layers** ([BL-03](done/BL-03-social-card-layers.md),
+Stockport's HARD-37). Background, de-identified player, dark panel and numeral are separate
+and placed per card; both layers rebuilt from the original photos with `tools/artwork/`. The
+2024 flattened files stay as the fallback.
+
 Reviewed 17 Dec 2026, against league-site `b41ffbd`. Took HARD-54 (`ecd91bf`) in our
 card's terms: an unread event-row label is placed where it is printed (`fitEventRows`; 9 of
 313 cards, 22 of 126 games right before, 78 after). Not ours: HARD-52 (`00f77d2`, our
@@ -92,7 +97,6 @@ is still Stockport's HARD-15 (absorbed by REARCH-07), not queued here.
 |---|---|---|---|
 | — | OCR for the v2 scorecard | [BL-05](BL-05-ocr-scorecard-v2.md) | Ours alone. Waits on the committee adopting the card (sent to captains 16 Nov 2026). The A/B write-in box is done (v2.1); a printed version mark is still worth asking for before printing — see the brief. |
 | — | `/sign-s3` lets the client choose the key | [BL-02](BL-02-sign-s3-server-keys.md) | Parked 30 Oct 2026. |
-| — | Build social cards from layers | [BL-03](BL-03-social-card-layers.md) | Parked 2 Oct 2026. |
 
 ## Off-season (before the June 2027 rollover)
 

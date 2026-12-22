@@ -32,6 +32,7 @@
 // nothing; see utils/metaPublisher.js for what was and was not measured about that.
 
 const card = require('../utils/cardRender');
+const socialCard = require('../utils/socialCard');
 const fs = require('fs').promises;
 const { getAllLeagueTables } = require('../models/league');
 const Fixture = require('../models/fixture');
@@ -63,56 +64,33 @@ const SOCIAL_IMAGE_MISS_CACHE_CONTROL = 'no-store';
 // handing the same buffer to two cards cannot leak one into the other.
 exports._resetBackgroundCache = card.resetBackgroundCache;
 
-// ── The result card ──────────────────────────────────────────────────────────
-
-// ── Laid out as a vertical flow, after the first attempt collided ────────────
-//
-// The first sharp version put the score right-aligned on the same baseline as the away
-// team, which works for "Hyde C" and fails completely for "Manchester Edgeley B": the name
-// ran straight through the score, and the home name's ascenders ran through the RESULT
-// label above it. Rendered inside the container and looked at, which is the only way that
-// shows up — every test still passed, because the bytes were a valid JPEG of the right size.
-//
-// So nothing shares a baseline with anything now. A cursor walks down the card and each
-// element claims its own band, which means a long name can only ever make the card taller
-// (and it cannot, because `fitSize` shrinks it first), never overlap a neighbour.
 // ── The story layout ─────────────────────────────────────────────────────────
 //
 // `layout: 'story'` draws the same card at 9:16 for an Instagram Story, with the panel
 // LIFTED so it ends at 80% of the height. Instagram lays its reply box and send button over
-// roughly the bottom fifth of a story and the account header over the top tenth; the feed
-// layout's panel runs to the bottom edge, which would put the away team and the score under
-// the reply box. Stockport chose the same "lifted" layout from three renders (league-site
+// roughly the bottom fifth of a story and the account header over the top tenth (~250px);
+// the feed layout's panel runs nearly to the bottom edge, which would put the away team and
+// the score under the reply box. Stockport chose the same "lifted" layout (league-site
 // ed74712).
 //
-// The artwork is 4:5, so it is NOT scaled to cover — that cropped the division numeral and
-// the second player out of the frame. It sits at full width with its bottom edge where the
-// panel ends (so the panel overlaps it exactly as on the feed card), over a blurred copy of
-// itself; its top then lands just below Instagram's header.
-const STORY = { W: 1080, H: 1920, panelEnd: 0.80, artH: 1350 };
-
-function resultBackgroundPath(division) {
-  return './static/images/bg/social-' + String(division).replace(/\s+/g, '-') + '.png';
-}
+// **On clean artwork the background simply covers the frame** (BL-03): it is a uniform
+// mesh, so cropping its sides loses nothing, and the player is placed for 9:16 on its own.
+// Only the 2024 flattened artwork is still INSET at full width over a blurred copy of
+// itself, because covering cropped the baked-in numeral and the second player out of it.
+const STORY = { W: 1080, H: 1920, panelEnd: 0.80, artH: 1350, safeTop: 250,
+                subject: { height: 0.56, bottom: 0.66 } };
 
 // Does this division have result-card artwork? The division comes straight from the URL, so
 // an unknown one used to reach sharp and come back as a 500 and a Sentry event
 // (TAMESIDE-NODE-8: `/resultImage/a/b/1/2/D/story.jpg`). It is a 404 now, uncached.
 //
-// Keyed on the FILE rather than a list of division names, because the file is what the card
-// actually needs: adding a division's artwork is all it takes to make its cards work. Unlike
-// the fixtures card there is deliberately no fallback to the plain background — every result
-// post asks for a real division, so a miss here means a bad URL, and a real post that missed
-// should fail loudly in its report rather than go out on the wrong artwork. The character
-// check keeps anything path-like away from the filesystem altogether.
+// Keyed on the FILE rather than a list of division names: adding a division's artwork is
+// all it takes to make its cards work. Unlike the fixtures card there is deliberately no
+// fallback to the plain background: every result post asks for a real division, so a miss
+// means a bad URL, and a real post that missed should fail loudly in its report rather than
+// go out on the wrong artwork. `backgroundFor` keeps path-like names off the filesystem.
 async function hasResultBackground(division) {
-  if (!/^[A-Za-z0-9 ]+$/.test(String(division))) return false;
-  try {
-    await fs.access(resultBackgroundPath(division));
-    return true;
-  } catch {
-    return false;
-  }
+  return Boolean(await socialCard.backgroundFor(division));
 }
 
 function sendResultMiss(res) {
@@ -122,61 +100,88 @@ function sendResultMiss(res) {
     .send('No result card for that division');
 }
 
-async function buildResultCard({ homeTeam, awayTeam, homeScore, awayScore, division }, format = 'jpeg', { layout = 'feed' } = {}) {
+// ── The result card ──────────────────────────────────────────────────────────
+//
+// **Laid out as a vertical flow, after the first attempt collided.** The first sharp
+// version put the score right-aligned on the away team's baseline, which works for "Hyde C"
+// and fails for "Manchester Edgeley B". Nothing shares a baseline now: a cursor walks down
+// the panel and each element claims its own band, so a long name can only shrink (`fitSize`)
+// and never overlap a neighbour.
+//
+// **White on a dark panel, over the player** (BL-03, as Stockport's HARD-37). It used to be
+// dark text on a white wash, legible only because the 2024 artwork faded to near-white
+// exactly there. Centred, like the fixtures card, so the two posts read as one league.
+//
+// `art` overrides the background and player, for `tools/artwork/preview-cards.js`, which
+// renders candidate artwork with the real text on it. Nothing in the app passes it.
+async function buildResultCard({ homeTeam, awayTeam, homeScore, awayScore, division }, format = 'jpeg',
+                               { layout = 'feed', art = null } = {}) {
   const story = layout === 'story';
   const W = 1080, H = story ? STORY.H : 1350;
-  const panelBottom = story ? Math.round(STORY.H * STORY.panelEnd) : H;
-  const file = resultBackgroundPath(division);
+  const panelBottom = story ? Math.round(STORY.H * STORY.panelEnd) : H - 50;
 
-  const PAD = 56;
-  const inner = W - PAD * 2;
+  const bg = art ? { file: art.background, clean: true } : await socialCard.backgroundFor(division);
+  if (!bg) throw new Error(`no artwork for division ${JSON.stringify(String(division))}`);
+  const subjectFile = art ? art.subject : (bg.clean ? await socialCard.subjectFor(division) : null);
+
+  const PANEL_X = 40, PAD = 48;
+  const panelW = W - PANEL_X * 2;
+  const inner = panelW - PAD * 2;
+  const centre = W / 2;
 
   // One size for both names, from the longer, so a short home team does not tower over a
-  // long away one. The artwork fades pale across its lower third, so the text is dark.
+  // long away one.
   const longest = String(homeTeam).length >= String(awayTeam).length ? homeTeam : awayTeam;
-  const nameSize = card.fitSize(longest, inner, { family: card.HEAD, weight: 'bold', max: 76, min: 34 });
+  const nameSize = card.fitSize(longest, inner, { family: card.HEAD, weight: 'bold', max: 68, min: 34 });
 
-  // **The panel height is derived from the flow, not estimated alongside it.** The first
-  // version kept a separate `blockH` guess and pinned the footer to the card bottom; the
-  // two disagreed, and the score ended up 14px from the footer. Every gap below is named
-  // once and summed once, so they cannot drift apart again.
-  const TOP_PAD = 46, LABEL_H = 34, LABEL_GAP = 18;
-  const VEE_GAP = 12, VEE_H = 32, SCORE_GAP = 30, SCORE = 104;
-  const FOOT_GAP = 46, FOOT_H = 27, BOTTOM_PAD = 40;
+  // **The panel height is derived from the flow, not estimated alongside it.** Every gap is
+  // named once and summed once, so the two cannot drift apart again.
+  const TOP_PAD = 40, LABEL_H = 26, LABEL_GAP = 20;
+  const VEE_GAP = 10, VEE_H = 30, SCORE_GAP = 26, SCORE = 96;
+  const FOOT_GAP = 40, FOOT_H = 26, BOTTOM_PAD = 36;
 
   const blockH = TOP_PAD + LABEL_H + LABEL_GAP + nameSize + VEE_GAP + VEE_H + nameSize
                + SCORE_GAP + SCORE + FOOT_GAP + FOOT_H + BOTTOM_PAD;
   const panelTop = panelBottom - blockH;
 
-  let y = panelTop + TOP_PAD;
-  const body = [card.rect(0, panelTop, W, panelBottom - panelTop, { fill: '#ffffff', opacity: 0.55 })];
+  const body = [];
+  if (bg.clean) {
+    body.push(socialCard.glyph(socialCard.divisionLetter(division),
+      { top: story ? STORY.safeTop : 40, size: 260 }));
+  }
+  body.push(socialCard.panel({ x: PANEL_X, y: panelTop, width: panelW, height: blockH }));
 
-  y += LABEL_H;
-  body.push(card.text('RESULT', { x: PAD, y, size: 26, family: card.BODY, weight: 'bold',
-                                  fill: '#1b1b1f', opacity: 0.65, letterSpacing: 4 }));
+  let y = panelTop + TOP_PAD + LABEL_H;
+  body.push(card.text(`RESULT · ${String(division).toUpperCase()}`, {
+    x: centre, y, size: 24, family: card.BODY, weight: 'bold', anchor: 'middle',
+    opacity: 0.7, letterSpacing: 4, maxWidth: inner }));
 
   y += LABEL_GAP + nameSize;
-  body.push(card.text(homeTeam, { x: PAD, y, size: nameSize, family: card.HEAD, weight: 'bold',
-                                  fill: '#111114', maxWidth: inner }));
+  body.push(card.text(homeTeam, { x: centre, y, size: nameSize, family: card.HEAD, weight: 'bold',
+                                  anchor: 'middle', maxWidth: inner }));
 
   y += VEE_GAP + VEE_H;
-  body.push(card.text('v', { x: PAD, y, size: 30, family: card.BODY, fill: '#111114', opacity: 0.5 }));
+  body.push(card.text('v', { x: centre, y, size: 28, family: card.BODY, anchor: 'middle', opacity: 0.6 }));
 
   y += nameSize;
-  body.push(card.text(awayTeam, { x: PAD, y, size: nameSize, family: card.HEAD, weight: 'bold',
-                                  fill: '#111114', maxWidth: inner }));
+  body.push(card.text(awayTeam, { x: centre, y, size: nameSize, family: card.HEAD, weight: 'bold',
+                                  anchor: 'middle', maxWidth: inner }));
 
   y += SCORE_GAP + SCORE;
-  body.push(card.text(`${homeScore} - ${awayScore}`, { x: PAD, y, size: SCORE, family: card.HEAD,
-                                                       weight: 'bold', fill: '#111114' }));
+  body.push(card.text(`${homeScore} - ${awayScore}`, { x: centre, y, size: SCORE, family: card.HEAD,
+                                                       weight: 'bold', anchor: 'middle' }));
 
   y += FOOT_GAP + FOOT_H;
   body.push(card.text('tameside-badminton.co.uk  #tameside #badminton #tbl', {
-    x: PAD, y, size: FOOT_H, family: card.BODY, weight: 'bold',
-    fill: '#1b1b1f', opacity: 0.7, maxWidth: inner }));
+    x: centre, y, size: FOOT_H, family: card.BODY, weight: 'bold', anchor: 'middle',
+    opacity: 0.7, maxWidth: inner }));
 
-  return card.render({ file, width: W, height: H, body: body.join(''), format,
-                      inset: story ? { top: panelBottom - STORY.artH } : undefined });
+  const layers = subjectFile
+    ? [await socialCard.subjectLayer(subjectFile, { W, H, ...(story ? STORY.subject : {}) })]
+    : [];
+
+  return card.render({ file: bg.file, width: W, height: H, body: body.join(''), format, layers,
+                       inset: story && !bg.clean ? { top: panelBottom - STORY.artH } : undefined });
 }
 
 // GET /resultImage/:homeTeam/:awayTeam/:homeScore/:awayScore/:division
@@ -305,7 +310,7 @@ function fixtureDateRange(fixtures) {
 // box with the list centred inside, which laid out correctly and looked wrong: a
 // one-fixture week — 20% of them — put two lines of copy in the middle of a large empty
 // rectangle and read as a rendering fault rather than a quiet week.
-async function buildFixturesCard(divisionName, fixtures, format = 'jpeg') {
+async function buildFixturesCard(divisionName, fixtures, format = 'jpeg', { art = null } = {}) {
   const W = 1080, H = 1350;
   const PANEL_X = 40, PAD = 40;
   const panelW = W - PANEL_X * 2;
@@ -323,7 +328,12 @@ async function buildFixturesCard(divisionName, fixtures, format = 'jpeg') {
   // sized to the content instead of the content squeezed into the panel.
   const HEAD_H = 86 + 40 + (range ? 40 : 0) + 18 + 2 + 26;
   const FOOT_H = 30 + 24;
+  // A night heading takes more space above it than below (so it groups with the fixtures it
+  // introduces). Both parts are reserved here: the list used to reserve DATE_H and draw
+  // 1.3x that, so a week spread over four nights ran its last fixture into the footer.
   const DATE_H = 58;
+  const DATE_ABOVE = Math.round(DATE_H * 0.95), DATE_BELOW = Math.round(DATE_H * 0.35);
+  const DATE_STEP = DATE_ABOVE + DATE_BELOW;
 
   // One size for every fixture line, taken from the longest, so the list reads as a column
   // rather than a ransom note. `fitSize` walks down from 58 only as far as it must.
@@ -331,14 +341,14 @@ async function buildFixturesCard(divisionName, fixtures, format = 'jpeg') {
     .reduce((a, l) => (l.text.length > a.length ? l.text : a), '');
   const fixtureCount = lines.length - lines.filter(l => l.kind === 'date').length;
   const roomForList = PANEL_MAX_H - PAD * 2 - HEAD_H - FOOT_H
-                    - lines.filter(l => l.kind === 'date').length * DATE_H;
+                    - lines.filter(l => l.kind === 'date').length * DATE_STEP;
   const perFixture = fixtureCount ? Math.floor(roomForList / fixtureCount) : 0;
   const fixtureSize = Math.min(
     card.fitSize(longest, innerW, { family: card.HEAD, weight: 'bold', max: 58, min: 26 }),
     Math.max(26, Math.round(perFixture * 0.62)));
   const fixtureStep = Math.round(fixtureSize * 1.42);
 
-  const listH = lines.reduce((n, l) => n + (l.kind === 'date' ? DATE_H : fixtureStep), 0);
+  const listH = lines.reduce((n, l) => n + (l.kind === 'date' ? DATE_STEP : fixtureStep), 0);
   const panelH = Math.min(PANEL_MAX_H, PAD * 2 + HEAD_H + listH + FOOT_H);
   const panelY = PANEL_BOTTOM - panelH;
 
@@ -366,10 +376,10 @@ async function buildFixturesCard(divisionName, fixtures, format = 'jpeg') {
     if (line.kind === 'date') {
       // More space above a night heading than below it, so it groups with the fixtures it
       // introduces rather than floating between two of them.
-      y += Math.round(DATE_H * 0.95);
+      y += DATE_ABOVE;
       body.push(card.text(line.text, { x: centre, y, size: 28, family: card.BODY, weight: 'bold',
                                        anchor: 'middle', opacity: 0.8 }));
-      y += Math.round(DATE_H * 0.35);
+      y += DATE_BELOW;
     } else {
       y += Math.round(fixtureStep * 0.78);
       body.push(card.text(line.text, { x: centre, y, size: fixtureSize, family: card.HEAD,
@@ -382,25 +392,23 @@ async function buildFixturesCard(divisionName, fixtures, format = 'jpeg') {
     x: centre, y: PANEL_BOTTOM - PAD + 4, size: 26, family: card.BODY, weight: 'bold',
     anchor: 'middle', opacity: 0.75, maxWidth: innerW }));
 
-  return card.render({ file: await fixturesBackground(divisionName),
-                       width: W, height: H, body: body.join(''), format });
+  // The player goes UNDER the panel, which grows upward from the foot: a quiet week leaves
+  // them in view, a busy one darkens them. No division numeral, because this card already
+  // names the division in words at the top of the panel.
+  const bg = art ? { file: art.background, clean: true } : await fixturesBackground(divisionName);
+  const subjectFile = art ? art.subject : (bg.clean ? await socialCard.subjectFor(divisionName) : null);
+  const layers = subjectFile ? [await socialCard.subjectLayer(subjectFile, { W, H })] : [];
+
+  return card.render({ file: bg.file, width: W, height: H, body: body.join(''), format, layers });
 }
 
-// Each division's own artwork — the same file the result card uses, so a fixtures post and
-// a result post for the same division look like the same league. A division whose name has
-// no matching file falls back to the plain background rather than throwing: a rename or a
-// new division should produce a duller card, not a 500 on a route Meta is fetching.
-//
-// Returns a PATH now rather than a decoded image. sharp opens the file itself and
-// `cardRender` caches the decoded result, so there is nothing to hand around.
+// Each division's own artwork, the same as the result card's, so a fixtures post and a
+// result post for the same division look like the same league. A division with none falls
+// back to the plain background rather than throwing: a rename or a new division should
+// produce a duller card, not a 500 on a route Meta is fetching.
 async function fixturesBackground(divisionName) {
-  const named = './static/images/bg/social-' + String(divisionName).replace(/\s+/g, '-') + '.png';
-  try {
-    await fs.access(named);
-    return named;
-  } catch {
-    return './static/images/bg/social.png';
-  }
+  return (await socialCard.backgroundFor(divisionName))
+    || { file: socialCard.PLAIN_BACKGROUND, clean: false };
 }
 
 // GET /fixtures-image/:division — one division's coming week, as a JPEG, built now.

@@ -1477,6 +1477,18 @@ fixtures (`GET /fixtures-image/:division`) — with **sharp and SVG text**, in *
 primitives. `utils/socialVideo.js` letterboxes video slides with sharp too; **`jimp` is
 gone from the dependency list.**
 
+**The division cards are layers** (BL-03, Dec 2026, Stockport's HARD-37):
+`utils/socialCard.js` picks a clean background (`static/images/bg/divisions/`), the
+de-identified player (`…/subjects/`), and draws a dark panel and the numeral, in that order.
+The 2024 flattened `social-Division-n.png` files are the fallback only. Rebuilding either layer
+is `tools/artwork/` (its README), and **the players are de-identified on purpose**: sharper is
+the wrong direction, and the original photos (`tools/artwork/source/`) never go in git.
+- **White text on the dark panel, never dark text on the art.** The old cards relied on a
+  fade to white the clean backgrounds don't have; `test/social-card-layers.test.js` measures
+  the contrast off the rendered pixels.
+- **Look at a change with `tools/artwork/preview-cards.js`, in the container** (its header
+  has the `docker run`): result, story, a quiet and a busy fixtures week, per background.
+
 This was Jimp and pre-baked bitmap fonts until 22 Sep 2026. The old rule here — "porting
 Stockport's sharp+SVG drawing renders every label blank, because this image has no
 fontconfig and no font" — stopped being true when ffmpeg was added (it pulled in fontconfig,
@@ -1634,9 +1646,9 @@ story card was accepted on our Page token with no new permission.
 - **The card is the result card at 1080x1920 with the panel lifted to end at 80%**, clear of
   Instagram's reply box; `GET /resultImage/.../:division/story.jpg`
   (`socialPaths.resultStoryImagePath`), drawn per request, written nowhere.
-- **The 4:5 artwork is INSET, not scaled to cover** (`cardRender` `inset`): covering cropped
-  a fifth off each side, which took the division numeral and the second player out of frame.
-  It sits at full width ending where the panel ends, over a blurred copy of itself.
+- **Clean artwork covers the 9:16 frame and the player is placed for it** (BL-03). Only the
+  2024 flattened fallback is still INSET (`cardRender` `inset`), because covering cropped
+  its baked-in numeral and second player.
 - `publishInstagramStory` is the ordinary container flow with `media_type=STORIES` and no
   caption — a story shows none, so everything it says is in the pixels. A published story
   reads back as `media_type` IMAGE; only `media_product_type` says STORY.

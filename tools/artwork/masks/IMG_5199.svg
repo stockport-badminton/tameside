@@ -1,0 +1,5 @@
+<!-- Division 2 (IMG_5199, 4000x5328 upright). Vision's lift took the basketball backboard
+     strut and the net as part of the player and lost his racket. Black erases, white adds. -->
+<polygon points="2100,500 3500,500 3500,1750 2400,1750 2290,1600 2100,1350" fill="black"/>
+<line x1="1215" y1="922" x2="1480" y2="955" stroke="white" stroke-width="22" stroke-linecap="round"/>
+<ellipse cx="1590" cy="960" rx="178" ry="100" transform="rotate(40 1590 960)" fill="white"/>

@@ -147,12 +147,18 @@ async function insetBackground(file, width, height, { top }) {
 
 function resetBackgroundCache() { backgrounds.clear(); }
 
-/** Compose an SVG body over a background and encode. */
-async function render({ file, width, height, body, format = 'jpeg', inset }) {
+/**
+ * Compose an SVG body over a background and encode.
+ *
+ * `layers` are sharp composite entries drawn BETWEEN the background and the SVG: the player
+ * (`socialCard.subjectLayer`). The order matters, because the panel in the SVG is
+ * translucent and has to darken the player rather than sit under it.
+ */
+async function render({ file, width, height, body, format = 'jpeg', inset, layers = [] }) {
   const base = await background(file, width, height, inset);
   const svg = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`);
-  const pipeline = sharp(base).composite([{ input: svg, top: 0, left: 0 }]);
+  const pipeline = sharp(base).composite([...layers, { input: svg, top: 0, left: 0 }]);
   return format === 'jpeg' ? pipeline.jpeg({ quality: 90 }).toBuffer() : pipeline.png().toBuffer();
 }
 

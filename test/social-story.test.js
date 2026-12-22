@@ -12,6 +12,7 @@ const paths = require('../utils/socialPaths');
 const meta = require('../utils/metaPublisher');
 const social = require('../controllers/social_controller');
 const card = require('../utils/cardRender');
+const socialCard = require('../utils/socialCard');
 const Fixture = require('../models/fixture');
 
 const ENV_KEYS = ['META_TAMESIDE_PAGE_ID', 'META_TAMESIDE_PAGE_TOKEN', 'META_IG_USER_ID', 'SITE_URL',
@@ -35,25 +36,30 @@ describe('the story card', () => {
     assert.deepStrictEqual([feedMeta.width, feedMeta.height], [1080, 1350]);
   });
 
-  // The feed panel runs to the bottom edge; on a story that is under Instagram's reply box.
+  // The feed panel runs nearly to the bottom edge; on a story that is under Instagram's reply box.
   it('lifts the panel to end at 80% of the height, clear of the reply box', async () => {
     let body;
     mock.method(card, 'render', async (args) => { body = args.body; return Buffer.alloc(0); });
     await social.buildResultCard(RESULT, 'jpeg', { layout: 'story' });
-    const [, y, h] = body.match(/<rect x="0" y="(\d+)" width="1080" height="(\d+)"/).map(Number);
+    const [, y, h] = body.match(/<rect x="40" y="(\d+)" width="1000" height="(\d+)"/).map(Number);
     assert.strictEqual(y + h, Math.round(1920 * social.STORY.panelEnd));
     assert.ok(y > 1920 * 0.12, 'and starts below the account header');
   });
 
-  // Covering 9:16 with 4:5 artwork cropped a fifth off each side — the division numeral and
-  // the second player with it. The art is inset at full width, ending where the panel ends.
-  it('insets the artwork uncropped rather than covering the frame with it', async () => {
+  // Clean artwork is a uniform mesh, so a 9:16 crop of it loses nothing (BL-03). Only the
+  // 2024 flattened artwork is inset, because covering cropped its numeral and second player.
+  it('covers the frame with clean artwork, and insets only the flattened 2024 artwork', async () => {
     let args;
     mock.method(card, 'render', async (a) => { args = a; return Buffer.alloc(0); });
     await social.buildResultCard(RESULT, 'jpeg', { layout: 'story' });
+    assert.strictEqual(args.file, './static/images/bg/divisions/Division-1.png');
+    assert.strictEqual(args.inset, undefined);
+
+    mock.method(socialCard, 'backgroundFor',
+      async () => ({ file: './static/images/bg/social-Division-1.png', clean: false }));
+    await social.buildResultCard(RESULT, 'jpeg', { layout: 'story' });
     assert.deepStrictEqual(args.inset, { top: Math.round(1920 * social.STORY.panelEnd) - 1350 });
-    await social.buildResultCard(RESULT, 'jpeg');
-    assert.strictEqual(args.inset, undefined, 'the feed card still covers');
+    assert.deepStrictEqual(args.layers, [], 'the 2024 artwork already has its player');
   });
 
   it('is served as a JPEG from its route', async () => {
