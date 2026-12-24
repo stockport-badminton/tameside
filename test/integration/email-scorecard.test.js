@@ -246,6 +246,8 @@ describe('POST /email-scorecard — full valid submission (real DB, stubbed Mail
       FirstMixedhomeLady1: '2164', SecondMixedhomeLady2: '1990', ThirdMixedhomeLady1: '2164', FourthMixedhomeLady2: '1990',
       FirstMixedawayLady1: '2262', SecondMixedawayLady2: '2301', ThirdMixedawayLady1: '2262', FourthMixedawayLady2: '2301',
       'scoresheet-url': 'https://badmintontemp.s3.eu-west-1.amazonaws.com/tameside-test-e2e.jpg',
+      // The form's address is ignored: who filed it is the login (the dev mock's alias).
+      email: 'another.captain@example.com',
     };
     for (let g = 1; g <= 18; g++) {
       body[`Game${g}homeScore`] = '21';
@@ -261,9 +263,12 @@ describe('POST /email-scorecard — full valid submission (real DB, stubbed Mail
       assert.strictEqual(postStub.mock.callCount(), 1); // stubbed, not a real Mailjet call
 
       const { sql } = require('../../utils/db_connect');
-      const rows = await sql`select id from scorecardstore where "homeTeam" = ${'55'} and "awayTeam" = ${'56'} and date = ${'2026-08-01'} order by id desc limit 1`;
+      const rows = await sql`select id, email from scorecardstore where "homeTeam" = ${'55'} and "awayTeam" = ${'56'} and date = ${'2026-08-01'} order by id desc limit 1`;
       assert.strictEqual(rows.length, 1, 'expected the row this test just created');
       createdId = rows[0].id;
+      assert.strictEqual(rows[0].email, 'tameside.badders.results+devuser@gmail.com');
+      const sent = JSON.stringify(postStub.mock.calls.map((c) => c.arguments));
+      assert.doesNotMatch(sent, /another\.captain/);
     } finally {
       if (createdId) {
         const { sql } = require('../../utils/db_connect');

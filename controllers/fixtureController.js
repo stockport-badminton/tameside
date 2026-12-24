@@ -1015,10 +1015,11 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
     scorecardObj.Game18homeScore = req.body.Game18homeScore;
     scorecardObj.Game18awayScore = req.body.Game18awayScore;
     scorecardObj["scoresheet-url"] = req.body["scoresheet-url"];
-    scorecardObj["email"] = req.body["email"];
-    if (typeof scorecardObj.email === 'undefined'){
-      scorecardObj.email = 'tameside.badders.results+missingemail@gmail.com'
-    }
+    // Who filed it is the login, never the form. The stored address decides who may later
+    // add the photo (POST /add-scorecard-photo/:id) and whose "add scorecard photos" list
+    // the row appears on, and it used to come from a hidden field the browser filled in
+    // from localStorage, so a captain could file a card as anyone (Dec 2026).
+    scorecardObj["email"] = authz.userEmail(req) || 'tameside.badders.results+missingemail@gmail.com';
     // A submission with no photo records no photo. This used to FABRICATE a bucket URL
     // from the two team IDs — `tameside-55-56.jpg` — for a key that has never existed:
     // the real ones are built from team NAMES and a season. Because it still started
@@ -1064,6 +1065,7 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
           legacyConfirmUrl: scorecardUrl,
           photoUrl: photoUrl,
           body: req.body,
+          enteredBy: authz.userEmail(req) || 'someone who left no address',
         };
         };
         const request = describeFixtureFromBody(emailContext.body)
@@ -1080,7 +1082,7 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
             data: Object.assign({}, described, {
               confirmUrl: emailContext.confirmUrl,
               photoUrl: emailContext.photoUrl,
-              enteredBy: emailContext.body.email || 'someone who left no address',
+              enteredBy: emailContext.enteredBy,
             }),
             customId: 'ScorecardReceived',
           }))
