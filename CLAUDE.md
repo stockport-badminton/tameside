@@ -1043,7 +1043,10 @@ with inputs unmasked so the scores are visible. **Unset `POSTHOG_KEY` loads noth
 - **The PostHog project is Stockport's too (same key).** Every event carries `league`
   (the hostname). Filter on it, or the numbers are both sites added together.
 - **`window.tblTrack(name, props)`** sends named events (the scorecard wizard's steps and
-  OCR, the homepage `section_view`). It is always defined, so callers never check, and
+  OCR, the homepage `section_view`). `scorecard_player_not_chosen` is a line-up list
+  opened empty and left empty (`static/js/player-not-chosen.js`): a captain who can't find
+  a player, usually one not registered yet (fixture 6080, Dec 2026). `tblTrack` is always
+  defined, so callers never check, and
   **queues** anything fired before PostHog's async script is ready (bounded at 50), sent
   once it is. It used to drop them, which lost every homepage section already on screen at
   load — `outstanding` was never recorded. It matters more now PostHog starts after load.

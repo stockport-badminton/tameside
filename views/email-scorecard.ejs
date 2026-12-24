@@ -768,6 +768,7 @@
     <script src="<%= assetUrl('/static/js/form-options.js') %>"></script>
     <script src="<%= assetUrl('/static/js/scorecard-upload.js') %>"></script>
     <script src="<%= assetUrl('/static/js/conceded-events.js') %>"></script>
+    <script src="<%= assetUrl('/static/js/player-not-chosen.js') %>"></script>
     <script>window.scorecardUpload.guardSubmit(document.getElementById('signupForm'));</script>
 
     <script type="text/javascript">
@@ -1199,6 +1200,7 @@
       });
 
       if (window.ConcededEvents) window.ConcededEvents.init();
+      if (window.PlayerNotChosen) window.PlayerNotChosen.init();
       reset();
       setEmail();
       qsa('.step-1', modal).forEach(show);
