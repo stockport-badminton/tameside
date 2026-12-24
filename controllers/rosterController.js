@@ -89,8 +89,8 @@ function summarise(teamCards) {
   };
 }
 
-// The club named in the URL, if the viewer may see it. 'All' is a superadmin's claim, not
-// a club name, so it is refused here like any other unknown club.
+// The club named in the URL, if the viewer may see it. 'All' is not a club name (it was a
+// superadmin's club claim until Dec 2026, and old links carry it), so it is refused here.
 async function loadClub(req) {
   const clubName = req.params.club;
   if (!clubName || clubName === 'All') throw httpError(404, 'No such club');
@@ -115,8 +115,8 @@ const viewBase = (extra) => Object.assign({
 exports.club_picker = async function (req, res, next) {
   try {
     if (!authz.isSuperAdmin(req)) {
-      const own = authz.isAdmin(req) && authz.userClub(req);
-      if (own && own !== 'All') return res.redirect('/manage-players/club-' + encodeURIComponent(own));
+      const own = authz.userClub(req);
+      if (own) return res.redirect('/manage-players/club-' + encodeURIComponent(own));
       return next(httpError(403, "You aren't attached to a club, so there's no roster to show"));
     }
     res.render('roster-clubs', viewBase({

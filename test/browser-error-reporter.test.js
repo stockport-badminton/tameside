@@ -25,7 +25,7 @@ let html;
 let anonHtml;
 before(async () => {
   process.env.K_SERVICE = 'tameside-site';     // what makes the header render the block
-  html = await render({ user_id: 'auth0|test', _json: {} });
+  html = await render({ id: 'auth0|test', role: null, club: null });
   anonHtml = await render(undefined);
 });
 after(() => { delete process.env.K_SERVICE; });
@@ -147,7 +147,7 @@ describe('outside production', () => {
     const prevEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'test';
     try {
-      const dev = await render({ user_id: 'auth0|test', _json: {} });
+      const dev = await render({ id: 'auth0|test', role: null, club: null });
       assert.doesNotMatch(dev, /\/client-error/);
     } finally {
       process.env.NODE_ENV = prevEnv;

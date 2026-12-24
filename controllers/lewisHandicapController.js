@@ -33,8 +33,8 @@ const roundLabel = r => ROUND_LABELS[r] || 'Lewis Shield'
 const MAX_POINTS = 400
 
 const playerIdOf = req => {
-  const t = req.user && req.user.tameside
-  return t && t.playerId != null ? Number(t.playerId) : null
+  const p = req.user && req.user.player
+  return p && p.id != null ? Number(p.id) : null
 }
 
 function forbidden(message) {

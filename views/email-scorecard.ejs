@@ -726,7 +726,7 @@
                    <div id="finalScore"></div>
                    <input type="hidden" id="homeScore" name="homeScore" value="">
                    <input type="hidden" id="awayScore" name="awayScore" value="">
-                   <input type="hidden" id="email" name="email" value="">
+                   <input type="hidden" id="email" name="email" value="<%= (locals.user && locals.user.email) || '' %>">
                  </div>
 
              </div>
@@ -1174,16 +1174,6 @@
       }
       window.scorecardGoToStep = goToStep;
 
-      function setEmail() {
-        var storedUserData = localStorage.getItem('user');
-        if (storedUserData) {
-          var userData = JSON.parse(storedUserData);
-          qsa('#email').forEach(function (row) { row.value = userData.emails[0].value; });
-        } else {
-          console.error('User data not found in local storage');
-        }
-      }
-
       document.addEventListener('click', function (e) {
         if (!e.target.closest || !e.target.closest('#replace-scoresheet-link')) return;
         e.preventDefault();
@@ -1202,7 +1192,6 @@
       if (window.ConcededEvents) window.ConcededEvents.init();
       if (window.PlayerNotChosen) window.PlayerNotChosen.init();
       reset();
-      setEmail();
       qsa('.step-1', modal).forEach(show);
     })();
 

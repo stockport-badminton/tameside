@@ -9,12 +9,11 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
 const { secured, securedApi } = require('../middleware/secured');
-const authz = require('../utils/authz');
 
-function fakeReq({ loggedIn = true, role, tameside } = {}) {
-  const user = { _json: {} };
-  if (role) user._json[authz.ROLE_CLAIM] = role;
-  if (tameside !== undefined) user.tameside = tameside;
+// A SessionUser (utils/sessionUser.js); `player` absent is the "unknown" state.
+function fakeReq({ loggedIn = true, role, player } = {}) {
+  const user = { id: 'auth0|x', email: 'x@example.com', name: '', emailVerified: true, role: role || null, club: null };
+  if (player !== undefined) user.player = player;
   return { isAuthenticated: () => loggedIn, user: loggedIn ? user : undefined, session: {}, originalUrl: '/email-scorecard' };
 }
 
@@ -43,20 +42,20 @@ describe('secured (the member gate)', () => {
   });
 
   it('a login linked to a player passes', () => {
-    assert.strictEqual(run(secured, fakeReq({ tameside: { playerId: 7, club: 'Hyde' } })).passed, true);
+    assert.strictEqual(run(secured, fakeReq({ player: { id: 7, club: 'Hyde' } })).passed, true);
   });
 
   it('a linked player at No Club passes: linked is what counts, not the club', () => {
-    assert.strictEqual(run(secured, fakeReq({ tameside: { playerId: 7, club: null } })).passed, true);
+    assert.strictEqual(run(secured, fakeReq({ player: { id: 7, club: null } })).passed, true);
   });
 
   it('a role-holder passes even unlinked (the results mailbox is a superadmin, not a player)', () => {
-    assert.strictEqual(run(secured, fakeReq({ role: 'superadmin', tameside: null })).passed, true);
-    assert.strictEqual(run(secured, fakeReq({ role: 'admin', tameside: null })).passed, true);
+    assert.strictEqual(run(secured, fakeReq({ role: 'superadmin', player: null })).passed, true);
+    assert.strictEqual(run(secured, fakeReq({ role: 'admin', player: null })).passed, true);
   });
 
   it('an unlinked login (a Stockport account, say) is refused with the not-linked page', () => {
-    const { res, passed } = run(secured, fakeReq({ tameside: null }));
+    const { res, passed } = run(secured, fakeReq({ player: null }));
     assert.strictEqual(passed, false);
     assert.strictEqual(res.statusCode, 403);
     assert.strictEqual(res.view, 'not-linked');
@@ -64,7 +63,7 @@ describe('secured (the member gate)', () => {
   });
 
   it('an unknown link gets one fresh login, then is let through', () => {
-    const req = fakeReq();                       // no `tameside` at all
+    const req = fakeReq();                       // no `player` at all
     const first = run(secured, req);
     assert.strictEqual(first.passed, false);
     assert.strictEqual(first.res.redirectedTo, '/login');
@@ -81,15 +80,15 @@ describe('securedApi', () => {
   });
 
   it('an unlinked login gets a 403 it can read', () => {
-    const { res, passed } = run(securedApi, fakeReq({ tameside: null }));
+    const { res, passed } = run(securedApi, fakeReq({ player: null }));
     assert.strictEqual(passed, false);
     assert.strictEqual(res.statusCode, 403);
     assert.match(res.body.error, /linked/);
   });
 
   it('a linked login, a role-holder and an unknown link pass', () => {
-    assert.strictEqual(run(securedApi, fakeReq({ tameside: { playerId: 7, club: 'Hyde' } })).passed, true);
-    assert.strictEqual(run(securedApi, fakeReq({ role: 'admin', tameside: null })).passed, true);
+    assert.strictEqual(run(securedApi, fakeReq({ player: { id: 7, club: 'Hyde' } })).passed, true);
+    assert.strictEqual(run(securedApi, fakeReq({ role: 'admin', player: null })).passed, true);
     assert.strictEqual(run(securedApi, fakeReq()).passed, true);
   });
 });

@@ -197,7 +197,7 @@ Manager, by choice); change it with `--update-env-vars`, never `--set-env-vars`.
 - **Session**: `express-session` with cookie name `__session`.
 - **Protected routes**: wrapped with `secured()` middleware — checks `req.isAuthenticated()`, redirects to `/login` if not.
 - **Local dev bypass**: `middleware/devMode.js` injects a mock **superadmin** `req.user` when `DEV_MODE=true` and `NODE_ENV !== 'production'`, so admin/superadmin routes can be exercised locally without a real Auth0 login. No-op in the deployed image, which sets `ENV NODE_ENV=production` in the `Dockerfile` — note Cloud Run does **not** set `NODE_ENV` itself (only the buildpack path does, and this project builds from a Dockerfile), so that ENV line is what keeps the bypass off in production. Run locally with `npm run dev:local` (on the local copy; `DEV_MODE=true` is in `local.env`).
-  `DEV_ROLE` / `DEV_CLUB` / `DEV_STATS` override the mock's claims —
+  `DEV_ROLE` / `DEV_CLUB` / `DEV_PLAYER` override the mock user —
   `DEV_ROLE=admin DEV_CLUB=Hyde` gives a club-scoped admin, `DEV_ROLE=none` an
   ordinary logged-in user. Use them: the admin branch is a materially different
   site and is the least-exercised one.
@@ -703,7 +703,9 @@ Stockport's `23a5cea` + `551b6e8`.
 - `player.role` — `'admin'` (scoped to that row's own club) or `'superadmin'`; NULL
   means no site role. **Deliberately not derived** from the club-role flags: ticking
   "teamCaptain" must not silently grant site access.
-- `player."statsAccess"` — lets an *admin* see the Individual/Pair Stats pages.
+- `player."statsAccess"` — read by nothing since the stats pages were scoped by player
+  link (Nov 2026); no longer carried on the session user. `getAuthRoleByEmail` still
+  matches on it.
 - `player_auth_email` (`migrations/player-auth-email.sql`) — encrypted login addresses,
   **many per player**. This is the login→player link, and it is very often *not* the
   registered contact email: only 34 of 101 Tameside role-holders matched on
@@ -719,26 +721,36 @@ Stockport's `23a5cea` + `551b6e8`.
   - `player."authEmail"` is superseded and no longer read or written. Left in place as
     the rollback path — drop it once this has been through a real cutover.
 
-**The claim keys did not change — only their source.** The Auth0Strategy verify
-callback in `app.js` calls `Player.getAuthRoleByEmail()` at login and writes the answer
-onto the same three `_json` keys the app always read, via `authz.applyRoleClaims()`.
-That's what kept a ~46-call-site change small. Consequences worth knowing:
+**`req.user` is our own `SessionUser`** (`utils/sessionUser.js`, `// @ts-check`;
+Stockport's REARCH-09 A, `9485000`, ported 24 Dec 2026): `{ id, email, name, emailVerified,
+role, club, player? }`. The Auth0Strategy verify callback in `app.js` builds it with
+`SessionUser.fromLogin` from `Player.getAuthRoleByEmail()` and the account link, and the
+session stores that. Until then `req.user` was the raw passport-auth0 Profile with our roles
+written into Auth0's claim namespace (`_json['https://my-app.example.com/role']`, `/club`,
+`/stats`) and read back by those keys, a Profile has no `email`, and `header.ejs` copied the
+whole Profile (`_raw` included) into `localStorage` on every logged-in page so the scorecard
+wizard could read one address from it. The wizard's address is rendered in now, and the
+header clears the old item. Consequences worth knowing:
 
-- **`utils/authz.js` owns the claim strings.** Every JS reader goes through it
-  (`isSuperAdmin`, `isAdmin`, `userClub`, `hasClubAccess`, `hasStatsAccess`,
-  `scopeToAdminClub`). Only `middleware/devMode.js` also names them, because it builds
-  a mock — and it does so through `applyRoleClaims` so it can't drift. Four **views**
-  still spell the keys out longhand, so a rename has to land in the same commit;
-  `test/authz.test.js` pins the literal strings for that reason.
-- **One query per login, not per request** — the profile is serialised into the
-  session. So **a role change only takes effect on that person's next login.**
+- **`utils/authz.js` asks every question** (`isSuperAdmin`, `isAdmin`, `role`, `userClub`,
+  `hasClubAccess`, `scopeToAdminClub`, `memberClub`, `scopeStats`, `mayViewClubs`,
+  `userEmail`); views read `user.role` / `user.club` directly. `middleware/devMode.js`
+  builds its mock through `fromLogin`, so it can't drift. `test/session-user.test.js` fails
+  on a claim URL or a Profile field (`_json`, `emails`, `displayName`, `nickname`,
+  `user_id`, `tameside`) read off `req.user` in JS or `user` in a view.
+- **Sessions stored before 24 Dec 2026 are upgraded in `deserializeUser`**
+  (`SessionUser.upgrade`), so the deploy logged nobody out; checked against old-shaped
+  rows in the local store (superadmin, club admin, unlinked, unknown). **Remove its
+  old-shape branch and those tests after 1 Jan 2027.**
+- **One query per login, not per request** — the user is serialised into the session.
+  So **a role change only takes effect on that person's next login** (decided again
+  24 Dec 2026, for both sites: roles change too rarely to pay for a per-request read).
 - **A DB failure at login grants no role rather than failing the login.**
   Authentication now touches Postgres; blocking login on a DB blip would take the whole
   site down. Logged as `[authz] role lookup failed at login` and sent to Sentry.
-- **`club` is `'All'` for a superadmin, and `'All'` is not a club name.** Never
-  interpolate the claim into a URL or a club lookup without branching first — Stockport
-  shipped `/manage-players/club-All` to its own superadmin exactly that way (`ce6250d`).
-  `scopeToAdminClub` and `hasClubAccess` both handle it.
+- **A superadmin's `club` is null.** It was the string `'All'` until Dec 2026, which is not a
+  club name: Stockport shipped `/manage-players/club-All` to its own superadmin that way
+  (`ce6250d`). `club` is set for an admin only; a member's club is on `player`.
 - **Roles moving to the DB puts far more people in the `admin` branch.** Stockport's
   127 club captains landed there and found a crash nobody had hit (`72f54fa`). Browse
   as `DEV_ROLE=admin` before believing a change is safe.
@@ -804,15 +816,16 @@ about being a Tameside player — which is why `member` no longer means "logged 
   `user_id` to a player. Keyed by account because the address is encrypted and can't be
   indexed: matching every player by address would decrypt the table on every login (that
   is why `getAuthRoleByEmail` stays limited to role-holders). The role lookup is unchanged.
-- **Login records the player on the profile as `req.user.tameside`** (`{ playerId, club }`,
-  `authz.applyPlayerLink`), NOT in the club claim — `hasClubAccess` reads the claim, so a
+- **Login records the player as `req.user.player`** (`{ id, club }`; `tameside` with
+  `playerId` before Dec 2026), NOT in `req.user.club` — `hasClubAccess` reads that, so a
   member carrying it would get a club admin's roster and form access. `club` is null at No
   Club. The link lookup has its own catch in `app.js`: a failure costs the link, never the
-  role, and leaves `tameside` **absent** (unknown), never null (unlinked).
+  role, and leaves `player` **absent** (unknown), never null (unlinked). Stockport's
+  SessionUser has `playerId` only; ours keeps the club and the three states.
 - **Stats pages: superadmin sees all, a linked member their own club, nobody else**
   (`authz.scopeStats`, `test/integration/stats-scoping.test.js`). The `statsAccess` flag is
-  no longer read for them. A session from before this has no `tameside`; a club admin's
-  falls back to their claim.
+  no longer read for them. When the link is unknown, a club admin's falls back to
+  their own club.
 - **Line-ups and player data follow the same rule (23 Nov 2026)**, after Stockport's
   lockdown: `/fixture-players`, `/playerStats/:id`, `/elo-chart` and its two APIs. A
   scorecard (`/scorecard/fixture/:id`) is the superadmin's or either club's
@@ -1189,7 +1202,7 @@ row has no date).
 ### Superadmin Admin UI
 
 Superadmin-gated pages under `/admin/*` (session-`secured()` route + in-controller
-`isSuperAdmin(req)` check — role `superadmin` in the Auth0 `_json` claim):
+`isSuperAdmin(req)` check — `req.user.role === 'superadmin'`, from the player table):
 homepage content, site settings, and league structure — **clubs** and **teams**
 (`/admin/clubs`, `/admin/teams`) with add/edit and one-click promotion/relegation
 (moves `team.division` to the adjacent-rank division in the same league). Superadmins

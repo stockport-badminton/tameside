@@ -56,7 +56,7 @@ function ymdOrNull(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
 
-const actor = (req) => authz.userEmail(req) || (req.user && req.user.nickname) || 'admin';
+const actor = (req) => authz.userEmail(req) || 'admin';
 
 // The UK calendar date of an instant. fixture.date holds local midnight, so "is this in the
 // past" is a comparison of calendar dates in London, not of instants.

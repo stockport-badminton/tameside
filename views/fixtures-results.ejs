@@ -44,10 +44,10 @@
     <div class="info-card">
       <%- icon('user-shield') %>
       <div>
-        <strong>Welcome, <%= user.nickname %></strong><br />
+        <strong>Welcome, <%= user.name %></strong><br />
         <span class="text-muted">
-          Club: <%= user._json["https://my-app.example.com/club"] %> | 
-          Role: <%= user._json["https://my-app.example.com/role"] %>
+          Club: <%= user.club || 'All' %> | 
+          Role: <%= user.role %>
         </span>
       </div>
     </div>

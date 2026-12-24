@@ -185,8 +185,7 @@ function nominatedOverflowRows(letter, ladies, men, limit) {
   return rows;
 }
 
-// A captain may only generate their own club's form; the "All" claim (superadmin)
-// may generate any. Returns true if allowed.
+// A captain may only generate their own club's form; a superadmin may generate any. Returns true if allowed.
 const hasClubAccess = authz.hasClubAccess;
 
 // GET /forms/team-registration/:club/docx

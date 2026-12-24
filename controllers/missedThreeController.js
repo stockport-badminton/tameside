@@ -44,7 +44,7 @@ async function noticeFor(req) {
     throw err;
   }
   const officers = await MissedThree.getOfficers([row.clubId]);
-  return buildMissedThreeNotice(row, officers, req.user && req.user.displayName);
+  return buildMissedThreeNotice(row, officers, req.user && req.user.name);
 }
 
 exports.preview = async function (req, res, next) {

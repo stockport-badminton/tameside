@@ -140,7 +140,7 @@
             </div>
 
             <!-- Admin Link (if applicable) -->
-            <% if (typeof user !== 'undefined' && user['_json']['https://my-app.example.com/role'] == "superadmin") { %>
+            <% if (typeof user !== 'undefined' && user && user.role == "superadmin") { %>
               <div class="info-item">
                 <div class="info-label">
                   <%- icon('user-gear') %> Admin

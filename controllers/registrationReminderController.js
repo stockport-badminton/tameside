@@ -95,7 +95,7 @@ const seasonLabel = (name) => `${String(name).slice(0, 4)}/${String(name).slice(
 
 function forbidden(res) { return res.status(403).send('Forbidden'); }
 
-const actor = (req) => authz.userEmail(req) || (req.user && req.user.nickname) || 'admin';
+const actor = (req) => authz.userEmail(req) || 'admin';
 
 const backTo = (msg, err) => WORKLIST_PATH
   + (err ? '?err=' + encodeURIComponent(err) : msg ? '?msg=' + encodeURIComponent(msg) : '');

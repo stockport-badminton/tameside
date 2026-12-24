@@ -6,15 +6,15 @@ const authz = require('../utils/authz');
 // Logged in is not enough (Nov 2026). The Auth0 tenant and its betaAccess flag are shared
 // with Stockport, so their approvals let people log in here: 22 of 112 accounts able to
 // log in were Stockport-only. A login counts as ours when it is linked to a Tameside player
-// (req.user.tameside, set at login from player_auth_account) or holds a site role.
+// (req.user.player, set at login from player_auth_account) or holds a site role.
 //
-// req.user.tameside is an object when linked, null when looked up and not linked, and
+// req.user.player is an object when linked, null when looked up and not linked, and
 // absent when unknown: a session from before linking existed, or a link lookup that failed
 // at login (app.js). Unknown gets one fresh login per session, which re-runs the lookup,
 // and is then let through: a DB blip must not lock a captain out of result entry.
 function linkedGate(req) {
-  if (authz.role(req) !== undefined || (req.user && req.user.tameside)) return 'ok';
-  if (req.user && req.user.tameside === undefined) {
+  if (authz.role(req) !== undefined || (req.user && req.user.player)) return 'ok';
+  if (req.user && req.user.player === undefined) {
     if (req.session && !req.session.relinkTried) return 'relink';
     console.log('[authz] member gate: link still unknown after a fresh login; letting through');
     return 'ok';

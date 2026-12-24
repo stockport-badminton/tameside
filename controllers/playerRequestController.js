@@ -50,7 +50,7 @@ function parseIndex(value, label) {
   return Number(s);
 }
 
-const actor = (req) => authz.userEmail(req) || (req.user && req.user.nickname) || 'admin';
+const actor = (req) => authz.userEmail(req) || 'admin';
 
 // ---------------------------------------------------------------------------
 // Inbound

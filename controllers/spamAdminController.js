@@ -71,7 +71,7 @@ exports.add = async function (req, res, next) {
       kind,
       value,
       note,
-      createdBy: authz.userEmail(req) || (req.user && req.user.nickname) || 'admin',
+      createdBy: authz.userEmail(req) || 'admin',
     });
     res.redirect('/admin/spam?msg=' + encodeURIComponent('Added ' + kind + ' ' + value));
   } catch (err) {

@@ -132,9 +132,10 @@ const seasonModel = require('./models/season');
 const filterState = require('./middleware/filterState');
 
 // Authorization: the player table is the source of truth, resolved at login by the
-// Auth0Strategy verify callback below. utils/authz.js owns the claim key strings.
+// Auth0Strategy verify callback below into a SessionUser (utils/sessionUser.js), which
+// utils/authz.js reads.
 const Player = require('./models/players');
-const authz = require('./utils/authz');
+const SessionUser = require('./utils/sessionUser');
 // Who may call each route: every registration below starts with one of these (REARCH-04).
 // docs/routes.md is the resulting table.
 const access = require('./middleware/access');
@@ -407,32 +408,19 @@ var strategy = new Auth0Strategy(
       state:true,
     },
     function (accessToken, refreshToken, extraParams, profile, done) {
-      // accessToken is the token to call Auth0 API (not needed in the most cases)
-      // extraParams.id_token has the JSON Web Token
-      // profile has all the information from the user
+      // req.user is our own SessionUser (utils/sessionUser.js), built here once per login
+      // and kept in the session: roles from the player table, not Auth0 app_metadata
+      // (migrations/player-auth-roles.sql), and which player this login is
+      // (player_auth_account). One query each per login, not per request, so a role
+      // change takes effect at the person's next login (decided 24 Dec 2026).
       //
-      // Authorization comes from the player table, not from Auth0 app_metadata
-      // (migrations/player-auth-roles.sql). This writes the DB answer onto the same
-      // three claim keys the rest of the app already reads, which is what kept that
-      // switch to a handful of files: ~46 read sites, views/nav.ejs and
-      // documentsController.hasClubAccess all carried on unchanged.
-      //
-      // One query per login, not per request — the whole profile is serialised into
-      // the session for its lifetime. The flip side is that a role change only takes
-      // effect on the person's next login.
-      //
-      // Note this is also what closes a cross-league leak: the Auth0 tenant is shared
-      // with the Stockport league site (same domain, different application), so
-      // app_metadata is one blob read by both. A Stockport club admin could arrive
-      // here holding admin over a same-named Tameside club. Tameside's own player and
-      // club tables can't say that.
-      var email = (profile.emails && profile.emails[0] && profile.emails[0].value)
-        || (profile._json && profile._json.email);
+      // The Auth0 tenant is shared with the Stockport league site, so app_metadata is one
+      // blob read by both; a Stockport club admin could arrive holding admin over a
+      // same-named Tameside club. Tameside's own player and club tables can't say that.
+      var email = SessionUser.profileEmail(profile);
 
-      // Which player this login is (migrations/player-auth-account.sql), for member
-      // features such as own-club stats. Its own catch: a failure here must cost the
-      // member link only, never the role below — a missing table would otherwise strip
-      // every admin at login.
+      // Its own catch: a failure here must cost the member link only, never the role
+      // below — a missing table would otherwise strip every admin at login.
       var LOOKUP_FAILED = {};
       var linked = Player.getLinkedPlayerByAuthId(profile.id).catch(function (err) {
         console.error('[authz] player link lookup failed at login:', err.message);
@@ -443,29 +431,22 @@ var strategy = new Auth0Strategy(
       Promise.all([Player.getAuthRoleByEmail(email), linked]).then(function (rows) {
         var authRow = rows[0], linkRow = rows[1];
         var lookupFailed = linkRow === LOOKUP_FAILED;
-        if (lookupFailed) linkRow = undefined;
+        if (lookupFailed) linkRow = null;
         // A role on the account-linked player counts too, so a role-holder linked by
         // account id alone is not dropped by the address match.
-        if (!authRow && linkRow && (linkRow.role || linkRow.statsAccess == 1)) authRow = linkRow;
-        authz.applyRoleClaims(profile._json, authRow);
-        // A role-holder matched by address only is still a known player.
-        authz.applyPlayerLink(profile, linkRow || authRow);
-        // A failed lookup is "unknown", not "unlinked": `member` refuses an unlinked
+        if (!authRow && linkRow && linkRow.role) authRow = linkRow;
+        // A failed link lookup is "unknown", not "unlinked": `member` refuses an unlinked
         // login, and a DB blip must not lock a captain out of result entry.
-        if (lookupFailed && !authRow) delete profile.tameside;
-        return done(null, profile);
+        return done(null, SessionUser.fromLogin(profile, { authRow: authRow, linkRow: linkRow, linkUnknown: lookupFailed }));
       }).catch(function (err) {
-        // Authentication now touches Postgres, which it never used to. Failing the
-        // login here would mean a DB blip locks everyone out of a site that is
-        // otherwise serving fine, so log it and continue with no role: the site stays
-        // usable and the failure direction is toward less privilege, never more.
-        // Same principle as models/spamControls never failing closed.
+        // Failing the login on a DB blip would lock everyone out of a site that is
+        // otherwise serving fine, so log it and continue with no role: the failure
+        // direction is toward less privilege, never more. Same principle as
+        // models/spamControls never failing closed.
         console.error('[authz] role lookup failed at login:', err.message);
         Sentry.captureException(err);
-        authz.applyRoleClaims(profile._json, null);
         // Unknown, not unlinked: see middleware/secured.js linkedGate.
-        delete profile.tameside;
-        return done(null, profile);
+        return done(null, SessionUser.fromLogin(profile, { authRow: null, linkUnknown: true }));
       });
     }
   );
@@ -476,8 +457,10 @@ var strategy = new Auth0Strategy(
     done(null, user);
   });
 
+  // upgrade() turns a session stored before 24 Dec 2026 (the raw Auth0 Profile) into a
+  // SessionUser, so nobody was logged out by the change. Remove it after 1 Jan 2027.
   passport.deserializeUser(function (user, done) {
-    done(null, user);
+    done(null, SessionUser.upgrade(user));
   });
 
   // config express-session

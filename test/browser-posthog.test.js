@@ -83,8 +83,8 @@ function runPostHog(html, { pathname, servedByUs = true, queued, readyState = 'l
 }
 
 const PROD = { NODE_ENV: 'production', POSTHOG_KEY: KEY };
-const CAPTAIN = { user_id: 'auth0|captain' };
-const SUPERADMIN = { user_id: 'auth0|admin', _json: { 'https://my-app.example.com/role': 'superadmin' } };
+const CAPTAIN = { id: 'auth0|captain', role: null, club: null };
+const SUPERADMIN = { id: 'auth0|admin', role: 'superadmin', club: null };
 
 describe('PostHog', () => {
   const captain = renderHeader(PROD, CAPTAIN);
@@ -146,7 +146,7 @@ describe('PostHog', () => {
   });
 
   it('cannot be broken out of by an account id', () => {
-    const html = renderHeader(PROD, { user_id: 'auth0|</script><script>alert(1)//' });
+    const html = renderHeader(PROD, { id: 'auth0|</script><script>alert(1)//', role: null, club: null });
     assert.strictEqual(runPostHog(html, { pathname: '/' }).registered.account_id, 'auth0|</script><script>alert(1)//');
     assert.doesNotMatch(html, /account_id: "auth0\|<\/script>/);
   });
@@ -155,11 +155,9 @@ describe('PostHog', () => {
   // database printed into a <script>, so it must not be able to close the tag.
   it('tags a club admin with their role and club', () => {
     const admin = {
-      user_id: 'auth0|sec',
-      _json: {
-        'https://my-app.example.com/role': 'admin',
-        'https://my-app.example.com/club': 'Hyde</script><script>alert(1)',
-      },
+      id: 'auth0|sec',
+      role: 'admin',
+      club: 'Hyde</script><script>alert(1)',
     };
     const html = renderHeader(PROD, admin);
     assert.doesNotMatch(html, /Hyde<\/script>/);

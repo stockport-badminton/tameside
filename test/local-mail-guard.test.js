@@ -65,7 +65,7 @@ test('the dev-mode mock logs in as a results-mailbox alias, so its own mail arri
   try {
     const req = {};
     devMode(req, {}, () => {});
-    assert.match(req.user.emails[0].value, mailer.LOCAL_RECIPIENT);
+    assert.match(req.user.email, mailer.LOCAL_RECIPIENT);
   } finally {
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }

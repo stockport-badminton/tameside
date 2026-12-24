@@ -272,7 +272,7 @@ describe('the scheduled-post gate', () => {
 
   // A superadmin curling it, or pressing the button on the preview page.
   it('admits a superadmin session', () => {
-    const req = reqWith({}, { _json: { 'https://my-app.example.com/role': 'superadmin' } });
+    const req = reqWith({}, { id: 'auth0|admin', role: 'superadmin', club: null });
     assert.strictEqual(run(req).nexted, true);
     assert.strictEqual(req.socialCaller, 'superadmin');
   });

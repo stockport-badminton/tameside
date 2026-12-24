@@ -67,7 +67,7 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
       (function () {
         if (!window.tblServedByUs) return;
         var ENV = <%- jsonForScript(process.env.NODE_ENV || 'production') %>;
-        var ACCOUNT = <%- jsonForScript(typeof user !== 'undefined' ? String(user.user_id) : null) %>;
+        var ACCOUNT = <%- jsonForScript(typeof user !== 'undefined' && user ? String(user.id) : null) %>;
         var sent = 0;
         var seen = {};
         var report = function (kind, message, source, line, column, stack) {
@@ -159,10 +159,10 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
         // Who is using a page, by what they are allowed to do rather than who they are.
         // `role` is 'admin' (club-scoped, from player.role) or 'member' (logged in with no
         // site role); superadmins never get this far. `club` only for an admin: a
-        // superadmin's is 'All', which is not a club name.
-        var phClaims = (typeof user !== 'undefined' && user._json) || {};
-        var phRole = typeof user === 'undefined' ? null : (phClaims['https://my-app.example.com/role'] || 'member');
-        var phClub = phRole === 'admin' ? (phClaims['https://my-app.example.com/club'] || null) : null;
+        // superadmin has none (utils/sessionUser.js).
+        var phUser = (typeof user !== 'undefined' && user) || null;
+        var phRole = phUser ? (phUser.role || 'member') : null;
+        var phClub = phRole === 'admin' ? (phUser.club || null) : null;
         %>
         var loggedIn = <%= typeof user !== 'undefined' ? 'true' : 'false' %>;
         var isSuperadmin = <%= phRole === 'superadmin' ? 'true' : 'false' %>;
@@ -199,7 +199,7 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
           window.posthog.register({
             league: location.hostname.replace(/^www\./, ''),
             logged_in: loggedIn,
-            account_id: <%- jsonForScript(typeof user !== 'undefined' ? String(user.user_id) : null) %>,
+            account_id: <%- jsonForScript(typeof user !== 'undefined' && user ? String(user.id) : null) %>,
             role: <%- jsonForScript(phRole) %>,
             club: <%- jsonForScript(phClub) %>
           });
@@ -216,11 +216,10 @@ var monitoringEnabled = process.env.NODE_ENV === 'production' || !!process.env.K
     <% } %>
     </script>
 
-      <% if (typeof user !== 'undefined') { %>
-    <script>
-    localStorage.setItem('user', JSON.stringify(<%- jsonForScript(user) %>))
-  </script>
-    <% } %>
+    <%# Every logged-in page used to copy the whole session profile (Auth0's _raw included)
+        into localStorage, for the scorecard wizard to read one address from it. The wizard
+        now has the address rendered in; this clears what earlier visits left (Dec 2026). %>
+    <script>try { localStorage.removeItem('user'); } catch (e) {}</script>
     
     
     
