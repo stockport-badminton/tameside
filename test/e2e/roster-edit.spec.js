@@ -258,6 +258,70 @@ test.describe('roster editor', () => {
     guard.assertNoWrites();
   });
 
+  // Where a menu hanging down stops being visible: the window's foot, or the top of
+  // anything fixed to the bottom of the screen. Stockport's site footer is fixed and
+  // painted over the page, and their menu measured only to the window, so a row with room
+  // in the window but not above the footer hung its menu behind it (their 00ddb8b). Ours
+  // has no fixed footer today; these tests would catch one arriving.
+  function floorOf() {
+    let floor = window.innerHeight;
+    for (const el of document.querySelectorAll('body *')) {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom >= window.innerHeight - 1 && r.top > window.innerHeight / 2) floor = Math.min(floor, r.top);
+    }
+    return floor;
+  }
+
+  // Parks a row with its bottom edge `gap` px above that floor and says where it ended
+  // up, so a page that couldn't scroll that far fails here rather than as a missing class.
+  async function parkAboveFloor(row, gap) {
+    return row.evaluate(function (el, args) {
+      const floor = new Function('return (' + args.floorOf + ')()')();
+      window.scrollBy({ top: el.getBoundingClientRect().bottom - (floor - args.gap), behavior: 'instant' });
+      return floor - el.getBoundingClientRect().bottom;
+    }, { gap, floorOf: floorOf.toString() });
+  }
+
+  async function menuHeight(page, row) {
+    await row.locator('.row-menu-btn').click();
+    const height = await page.locator('.roster-menu').evaluate(function (el) { return el.offsetHeight; });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.roster-menu')).toHaveCount(0);
+    return height;
+  }
+
+  async function expectMenuUpAndVisible(page) {
+    const menu = page.locator('.roster-menu');
+    await expect(menu).toHaveClass(/drop-up/);
+    const box = await menu.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    const covered = await menu.evaluate(function (el) {
+      const b = el.getBoundingClientRect();
+      const at = document.elementFromPoint(b.left + b.width / 2, b.bottom - 4);
+      return !(at && el.contains(at));
+    });
+    expect(covered, 'the bottom of the row menu is covered').toBe(false);
+  }
+
+  // Room below the row in the window alone, but not once anything fixed at the foot of
+  // the screen is counted: the menu must still open upwards and be fully visible.
+  test('the row menu opens upwards when it would not fit above the bottom of the visible area', async ({ page, baseURL }) => {
+    const guard = await readOnly(page, baseURL);
+    await openBiggestClubEditor(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    const row = page.locator('.roster-row').nth(4);
+    const height = await menuHeight(page, row);
+    const gap = height - 20;
+    expect(await parkAboveFloor(row, gap)).toBeCloseTo(gap, 0);
+    await row.locator('.row-menu-btn').click();
+
+    await expectMenuUpAndVisible(page);
+    guard.assertNoWrites();
+  });
+
   test('the row menu opens upwards when the row is near the bottom of the window', async ({ page, baseURL }) => {
     const guard = await readOnly(page, baseURL);
     await openBiggestClubEditor(page);
