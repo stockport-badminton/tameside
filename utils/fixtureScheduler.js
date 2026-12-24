@@ -7,6 +7,8 @@
  * Each team object must have: { id, name, homeNight, club, teamindex, divisionId }
  */
 
+const log = require('./log');
+
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function addDays(date, n) {
@@ -288,10 +290,10 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
         fixture.lewisQF = true; tagged.qf++;
       }
     }
-    console.log(`[scheduler] tagged: R1=${tagged.r1} (from ${_r1Pairs.length} pairs), R2=${tagged.r2} (from ${_r2Pairs.length} pairs), QF=${tagged.qf} (from ${_qfPairs.length} pairs)`);
+    log.info(`[scheduler] tagged: R1=${tagged.r1} (from ${_r1Pairs.length} pairs), R2=${tagged.r2} (from ${_r2Pairs.length} pairs), QF=${tagged.qf} (from ${_qfPairs.length} pairs)`);
     for (const [label, pairs] of [['R1', _r1Pairs], ['R2', _r2Pairs], ['QF', _qfPairs]]) {
       const unmatched = pairs.filter(c => !allFixtures.some(f => Number(f.homeTeam.id) === Number(c.homeTeamId) && Number(f.awayTeam.id) === Number(c.awayTeamId)));
-      if (unmatched.length > 0) console.warn(`[scheduler] unmatched ${label} pairs:`, JSON.stringify(unmatched));
+      if (unmatched.length > 0) log.warn({ unmatched }, `[scheduler] unmatched ${label} pairs`);
     }
   }
 
@@ -340,7 +342,7 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
     if (aLewis !== bLewis) return aLewis - bLewis;
     return effectiveSlots(a) - effectiveSlots(b);
   });
-  console.log(`[scheduler] lewis windows: R1=${lewisWindows.r1Start.toISOString().split('T')[0]}→${lewisWindows.r1End.toISOString().split('T')[0]}, R2=${lewisWindows.r2Start.toISOString().split('T')[0]}→${lewisWindows.r2End.toISOString().split('T')[0]}, QF=${lewisWindows.qfStart.toISOString().split('T')[0]}→${lewisWindows.qfEnd.toISOString().split('T')[0]}`);
+  log.info(`[scheduler] lewis windows: R1=${lewisWindows.r1Start.toISOString().split('T')[0]}→${lewisWindows.r1End.toISOString().split('T')[0]}, R2=${lewisWindows.r2Start.toISOString().split('T')[0]}→${lewisWindows.r2End.toISOString().split('T')[0]}, QF=${lewisWindows.qfStart.toISOString().split('T')[0]}→${lewisWindows.qfEnd.toISOString().split('T')[0]}`);
 
   // Regular fixture pool: only block Xmas and Easter. Lewis windows are NOT excluded here
   // because Phase 1 places all Lewis fixtures first — Phase 2 (regular) can use leftover
@@ -396,7 +398,7 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
   const r1Placed = allFixtures.filter(f => f.lewisR1 && f.placed);
   const latestR1Ms = r1Placed.length > 0 ? Math.max(...r1Placed.map(f => f.placedDate.getTime())) : 0;
   const lewisR2Dates = lewisEarlyDates.filter(d => d.getTime() > latestR1Ms);
-  console.log(`[scheduler] R1 pre-pass: ${r1Placed.length} placed; R2 window: ${lewisR2Dates[0]?.toISOString().split('T')[0]} → ${lewisR2Dates[lewisR2Dates.length - 1]?.toISOString().split('T')[0]}`);
+  log.info(`[scheduler] R1 pre-pass: ${r1Placed.length} placed; R2 window: ${lewisR2Dates[0]?.toISOString().split('T')[0]} → ${lewisR2Dates[lewisR2Dates.length - 1]?.toISOString().split('T')[0]}`);
 
   const MAX_PASSES = 50;
 
@@ -461,8 +463,8 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
 
   const unplacedLewisQF = allFixtures.filter(f => f.lewisQF && !f.placed);
   if (unplacedLewisQF.length > 0) {
-    console.warn(`⚠️  ${unplacedLewisQF.length} Lewis QF permutations could not be placed — all slots taken by R2/regular fixtures`);
-    unplacedLewisQF.forEach(f => console.warn(`   unplaced QF: ${f.homeTeam.name} v ${f.awayTeam.name}`));
+    log.warn(`⚠️  ${unplacedLewisQF.length} Lewis QF permutations could not be placed — all slots taken by R2/regular fixtures`);
+    unplacedLewisQF.forEach(f => log.warn(`   unplaced QF: ${f.homeTeam.name} v ${f.awayTeam.name}`));
   }
 
   // ── Phase 2: Regular fixtures only ──────────────────────────────────────
@@ -519,7 +521,7 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
       const newDates = generateValidDates(addDays(currentEnd, -7), currentEnd)
         .filter(d => !isBlockedDate(d, xmasDate, easterDate, lewisWindows));
       validDates = [...validDates, ...newDates];
-      console.log(`🔄 Extended season by ${seasonExtensions} week(s) — ${regularRemaining} regular fixtures unplaced`);
+      log.info(`🔄 Extended season by ${seasonExtensions} week(s) — ${regularRemaining} regular fixtures unplaced`);
     }
 
     pass++;
@@ -530,10 +532,10 @@ function generateFixtureCalendar(divisions, seasonStart, seasonEnd, xmasDate, ea
   const unplacedR2 = unplaced.filter(f => f.lewisR2);
   const unplacedQF = unplaced.filter(f => f.lewisQF);
   const unplacedRegular = unplaced.filter(f => !f.lewisR1 && !f.lewisR2 && !f.lewisQF);
-  if (unplacedR1.length > 0) console.warn(`⚠️  ${unplacedR1.length} Lewis R1 fixtures could not be placed in the R1 window`);
-  if (unplacedR2.length > 0) console.warn(`⚠️  ${unplacedR2.length} Lewis R2 fixtures could not be placed in the R2 window`);
-  if (unplacedQF.length > 0) console.warn(`⚠️  ${unplacedQF.length} Lewis QF fixtures could not be placed in the QF window`);
-  if (unplacedRegular.length > 0) console.warn(`⚠️  ${unplacedRegular.length} regular fixtures could not be placed after ${pass} passes`);
+  if (unplacedR1.length > 0) log.warn(`⚠️  ${unplacedR1.length} Lewis R1 fixtures could not be placed in the R1 window`);
+  if (unplacedR2.length > 0) log.warn(`⚠️  ${unplacedR2.length} Lewis R2 fixtures could not be placed in the R2 window`);
+  if (unplacedQF.length > 0) log.warn(`⚠️  ${unplacedQF.length} Lewis QF fixtures could not be placed in the QF window`);
+  if (unplacedRegular.length > 0) log.warn(`⚠️  ${unplacedRegular.length} regular fixtures could not be placed after ${pass} passes`);
 
   // Build output calendar
   const dateMap = new Map();

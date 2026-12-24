@@ -32,6 +32,7 @@ const { sql } = require('./db_connect')
 const Fixture = require('../models/fixture')
 const Game = require('../models/game')
 const Player = require('../models/players')
+const log = require('./log')
 
 // Beyond this the walk stops and writes nothing: a result entered months late can reach
 // most of the season, and that is a backfill's job, not a publish's.
@@ -218,7 +219,7 @@ async function rerateFrom(fixtureId, opts = {}) {
   // After the commit: refreshRatings reads the games back, so it must see the new values.
   const { playerIds, ...out } = result
   if (playerIds && out.games > 0 && !opts.tx) await Player.refreshRatings(playerIds)
-  if (out.games > 0 && out.fixtures > 1) console.log(`[elo-chain] fixture ${fixtureId}: re-rated ${out.fixtures} fixtures, ${out.games} games, ${out.players} players`)
+  if (out.games > 0 && out.fixtures > 1) log.info({ fixtureId, fixtures: out.fixtures, games: out.games, players: out.players }, `[elo-chain] fixture ${fixtureId}: re-rated ${out.fixtures} fixtures, ${out.games} games, ${out.players} players`)
   return out
 }
 

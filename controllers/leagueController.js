@@ -1,6 +1,7 @@
 
 let League = require('../models/league.js');
 const seasonModel = require('../models/season');
+const log = require('../utils/log');
 const { runIn, GAMES_PER_FIXTURE } = require('../utils/leagueRunIn');
 
 // Display list of all Leagues
@@ -9,7 +10,7 @@ exports.league_table = function(req,res,next) {
   
     League.getLeagueTable(req.params.division,req.params.season,function(err,result){
       if (err){
-        console.log(err);
+        log.error({ err }, 'league table failed');
         next(err);
       }
       else{
@@ -34,7 +35,7 @@ exports.all_league_tables = function(req,res,next) {
 
     League.getAllLeagueTables(req.params.season,function(err,result){
       if (err){
-        console.log(err);
+        log.error({ err }, 'league tables failed');
         next(err);
       }
       else{

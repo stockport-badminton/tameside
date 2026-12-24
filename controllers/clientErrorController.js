@@ -20,6 +20,8 @@
 // is no req.user: the account id is the one the header rendered into the page, a label,
 // not an identity.
 
+const log = require('../utils/log');
+
 const MAX_FIELD = 500;
 const MAX_STACK_LINES = 20;
 const LOG_BUDGET = { perMinute: 120 };
@@ -81,10 +83,7 @@ let windowDropped = 0;
 function withinBudget(now = Date.now()) {
   if (now - windowStart >= 60000) {
     if (windowDropped) {
-      console.warn(JSON.stringify({
-        severity: 'WARNING',
-        message: `client-error: ${windowDropped} report(s) dropped over budget`,
-      }));
+      log.warn(`client-error: ${windowDropped} report(s) dropped over budget`);
     }
     windowStart = now;
     windowCount = 0;
@@ -101,12 +100,8 @@ function receive(req, res) {
   res.status(204).end();
   const report = describe(req.body, req.get('user-agent'));
   if (!report || !withinBudget()) return;
-  // A single-line JSON object on stdout becomes a structured jsonPayload in Cloud Logging.
-  console.warn(JSON.stringify({
-    severity: 'WARNING',
-    message: 'client-error: ' + report.message.slice(0, 200),
-    clientError: report,
-  }));
+  // utils/log.js writes it as one JSON line, which Cloud Logging files as jsonPayload.
+  log.warn({ clientError: report }, 'client-error: ' + report.message.slice(0, 200));
 }
 
 function _resetBudgetForTesting() { windowStart = 0; windowCount = 0; windowDropped = 0; }

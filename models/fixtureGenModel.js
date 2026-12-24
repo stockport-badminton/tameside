@@ -1,4 +1,5 @@
 const { sql } = require('../utils/db_connect');
+const log = require('../utils/log');
 
 // Derive team index (A=1, B=2, C=3) from last letter of team name
 function getTeamIndex(name) {
@@ -173,16 +174,16 @@ exports.getLewisConstraints = async function (season, done) {
     const jValues = seasonRow.lewisPrelims.split(',').map(Number).filter(n => !isNaN(n));
     const prelimCount = jValues.length;
 
-    console.log(`[lewis] lewisPrelims="${seasonRow.lewisPrelims}" → jValues=[${jValues}], prelimCount=${prelimCount}`);
-    console.log(`[lewis] all drawPos in table: ${matches.map(m => `${m.drawPos}(${m.homeTeamId}v${m.awayTeamId})`).join(', ')}`);
+    log.info(`[lewis] lewisPrelims="${seasonRow.lewisPrelims}" → jValues=[${jValues}], prelimCount=${prelimCount}`);
+    log.debug(`[lewis] all drawPos in table: ${matches.map(m => `${m.drawPos}(${m.homeTeamId}v${m.awayTeamId})`).join(', ')}`);
 
     // Standard 16-slot bracket layout: prelim(1..P) | Round1(P+1..P+8) | QF(P+9..P+12) | SF(P+13..P+14)
     const r1Pairs = matches.filter(m => m.drawPos >= 1               && m.drawPos <= prelimCount);
     const r2Drawn = matches.filter(m => m.drawPos >= prelimCount + 1  && m.drawPos <= prelimCount + 8);
     const qfDrawn = matches.filter(m => m.drawPos >= prelimCount + 9  && m.drawPos <= prelimCount + 12);
-    console.log(`[lewis] R1 pairs (${r1Pairs.length}):`, r1Pairs.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`));
-    console.log(`[lewis] R2 drawn (${r2Drawn.length}):`, r2Drawn.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`));
-    console.log(`[lewis] QF drawn (${qfDrawn.length}):`, qfDrawn.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`));
+    log.debug({ pairs: r1Pairs.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`) }, `[lewis] R1 pairs (${r1Pairs.length}):`);
+    log.debug({ pairs: r2Drawn.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`) }, `[lewis] R2 drawn (${r2Drawn.length}):`);
+    log.debug({ pairs: qfDrawn.map(m => `dp${m.drawPos}:${m.homeTeamId}v${m.awayTeamId}`) }, `[lewis] QF drawn (${qfDrawn.length}):`);
 
     // R2 pairs: definite entries (no No-Team placeholders) + alternates for prelim-dependent slots.
     // Prelim-dependent slots are stored in the DB as teamId=52 (No Team).
@@ -200,13 +201,13 @@ exports.getLewisConstraints = async function (season, done) {
       const r2Match  = r2Drawn.find(m => m.drawPos === r2DrawPos);
       const prelim   = r1Pairs[i];
 
-      if (!r2Match) { console.warn(`[lewis] no R2 match found for j=${jVal} → drawPos ${r2DrawPos}`); continue; }
-      if (!prelim)  { console.warn(`[lewis] no R1 prelim at index ${i} for j=${jVal}`); continue; }
+      if (!r2Match) { log.warn(`[lewis] no R2 match found for j=${jVal} → drawPos ${r2DrawPos}`); continue; }
+      if (!prelim)  { log.warn(`[lewis] no R1 prelim at index ${i} for j=${jVal}`); continue; }
 
       const knownId = isHomeSide ? r2Match.awayTeamId : r2Match.homeTeamId;
-      if (knownId === 52) { console.warn(`[lewis] both sides of R2 drawPos ${r2DrawPos} are unknown`); continue; }
+      if (knownId === 52) { log.warn(`[lewis] both sides of R2 drawPos ${r2DrawPos} are unknown`); continue; }
 
-      console.log(`[lewis] R2 drawPos ${r2DrawPos}: ${isHomeSide ? 'home' : 'away'} slot filled by prelim ${prelim.homeTeamId} vs ${prelim.awayTeamId}; known ${isHomeSide ? 'away' : 'home'}=${knownId}`);
+      log.debug(`[lewis] R2 drawPos ${r2DrawPos}: ${isHomeSide ? 'home' : 'away'} slot filled by prelim ${prelim.homeTeamId} vs ${prelim.awayTeamId}; known ${isHomeSide ? 'away' : 'home'}=${knownId}`);
 
       if (isHomeSide) {
         r2Pairs.push({ homeTeamId: prelim.homeTeamId, awayTeamId: knownId });
@@ -259,9 +260,9 @@ exports.getLewisConstraints = async function (season, done) {
       // Schedule all permutations — only one per slot will ever be played, but all need dates
       qfPairs.push(...slotPairs);
     }
-    console.log(`[lewis] QF: ${qfPairs.length} scheduling fixtures (all permutations), ${qfPermutations.reduce((s,p)=>s+p.pairs.length,0)} total permutations`);
+    log.info(`[lewis] QF: ${qfPairs.length} scheduling fixtures (all permutations), ${qfPermutations.reduce((s,p)=>s+p.pairs.length,0)} total permutations`);
 
-    console.log(`[lewis] final: r1=${r1Pairs.length}, r2=${r2Pairs.length}, qf=${qfPairs.length}`);
+    log.info(`[lewis] final: r1=${r1Pairs.length}, r2=${r2Pairs.length}, qf=${qfPairs.length}`);
     done(null, { r1Pairs, r2Pairs, qfPairs, qfPermutations });
   } catch (err) {
     done(err);

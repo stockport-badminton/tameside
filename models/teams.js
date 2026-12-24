@@ -2,6 +2,7 @@ const { sql } = require('../utils/db_connect');
 const seasonModel = require('./season');
 const seasonAt = require('./seasonAt');
 const lewisBracket = require('../utils/lewisBracket');
+const log = require('../utils/log');
 
 // POST
 
@@ -59,7 +60,7 @@ exports.getTeams = async function(searchObject,done){
       ? sql`and division = ${searchObject.divisionId}`
       : sql``
   }`.catch(err => {
-    console.log(err.query)
+    log.error({ err, query: err.query }, 'getTeams query failed')
     return done(err)
   })
   done(null,rows);
@@ -84,7 +85,6 @@ exports.getById = async function(teamId,done){
   let rows = await sql`SELECT * FROM team WHERE id = ${teamId}`.catch(err => {
         return done(err)
     })
-    console.log(rows)
     done(null,rows);
   }
 

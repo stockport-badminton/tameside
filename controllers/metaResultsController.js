@@ -23,6 +23,7 @@
 const SocialResultPost = require('../models/socialResultPost');
 const Fixture = require('../models/fixture');
 const meta = require('../utils/metaPublisher');
+const log = require('../utils/log');
 
 // Stop starting new rows after this long. 25 s + a worst-case target (~31 s) stays inside 60.
 const START_BUDGET_MS = 25000;
@@ -63,7 +64,7 @@ async function postOne(row) {
     const message = live
       ? `${err.message} — no answer to the publish, so it may be live; check ${target.name} before retrying`
       : err.message;
-    console.error(`[meta-results] fixture ${row.fixtureId} -> ${target.name} failed${retry ? ' (will retry)' : ''}: ${message}`);
+    log.error({ err, fixtureId: row.fixtureId, target: target.name, retry, mayBeLive: live }, `[meta-results] fixture ${row.fixtureId} -> ${target.name} failed${retry ? ' (will retry)' : ''}`);
     if (retry) await SocialResultPost.release(row.id, message);
     else await SocialResultPost.markFailed(row.id, message);
     return { outcome: retry ? 'retrying' : 'failed', error: message };
@@ -73,7 +74,7 @@ async function postOne(row) {
   // must not be mistaken for a Meta failure and released for another go; the row stays
   // `posting`, and the daily email asks a person to look.
   await SocialResultPost.markPosted(row.id, out.posted[0].id);
-  console.log(`[meta-results] fixture ${row.fixtureId} posted to ${target.name}: ${out.posted[0].id}`);
+  log.info({ fixtureId: row.fixtureId, target: target.name, postId: out.posted[0].id }, `[meta-results] fixture ${row.fixtureId} posted to ${target.name}: ${out.posted[0].id}`);
   return { outcome: 'posted', id: out.posted[0].id };
 }
 

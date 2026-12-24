@@ -25,6 +25,7 @@ const League = require('../models/league')
 const seasonModel = require('../models/season')
 const model = require('../utils/teamStrength')
 const playerCase = require('../utils/playerCase')
+const log = require('../utils/log')
 
 const DAY = model.DAY
 
@@ -274,14 +275,14 @@ exports.run = async function (req, res, next) {
     const { games, input, payload } = await build(started)
     const tookMs = Date.now() - started
     const id = await TeamStrength.save({ season: seasonModel.current(), caller, games, tookMs, payload })
-    console.log('[team-strength] run stored', JSON.stringify({ runId: id, games, tookMs, caller }))
+    log.info({ runId: id, games, tookMs, caller }, '[team-strength] run stored')
     // The weekly snapshots after the run is safe: a failure here is logged, not the run's.
     let weeks
     try {
       weeks = (await refreshWeeks(input, started, caller)).map(w => w.asOf)
-      if (weeks.length) console.log('[team-strength] weekly snapshots stored', JSON.stringify({ weeks }))
+      if (weeks.length) log.info({ weeks }, '[team-strength] weekly snapshots stored')
     } catch (err) {
-      console.error('[team-strength] weekly snapshot failed', err)
+      log.error({ err }, '[team-strength] weekly snapshot failed')
       weeks = { error: err.message }
     }
     if (caller === 'superadmin') return res.redirect(303, '/admin/team-strength')

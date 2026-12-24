@@ -1,4 +1,5 @@
 const postgres = require('postgres')
+const log = require('./log')
 
 // Cap the pool per instance, because the real limit is on the far side of the
 // connection and it is not large: Postgres itself allows 60 backends, and the
@@ -223,7 +224,7 @@ async function withRetry(run) {
     // retry that succeeds produces no Sentry event, so this line is the only trace
     // that the fault happened at all — worth keeping when judging whether the rate
     // has changed.
-    console.warn('[db] connection failed mid-query (' + err.code + '), retrying once')
+    log.warn({ err }, '[db] connection failed mid-query (' + err.code + '), retrying once')
     await new Promise(function (resolve) { setTimeout(resolve, RETRY_DELAY_MS) })
     return run()
   }

@@ -14,6 +14,7 @@
 
 const sharp = require('sharp');
 const { OcrFailure } = require('./ocrFailure');
+const log = require('./log');
 
 const VISION_ENDPOINT = 'https://vision.googleapis.com/v1/images:annotate';
 
@@ -81,7 +82,7 @@ async function prepareImage(buffer) {
   try {
     return await enhanceImage(buffer);
   } catch (err) {
-    console.log(`[ocr] enhance failed, sending the original bytes to Vision: ${err.message}`);
+    log.warn({ err }, '[ocr] enhance failed, sending the original bytes to Vision');
     return buffer;
   }
 }
@@ -109,7 +110,7 @@ async function annotateScorecard(buffer, apiKey, { retryDelaysMs = RETRY_DELAYS_
     && isCapacityRefusal(attempt.res.status, attempt.json); i++) {
     // Leave the last answer standing rather than start an attempt the budget cannot finish.
     if (Date.now() + retryDelaysMs[i] >= deadline) break;
-    console.log(`[ocr] Vision refused for capacity, retry ${i + 1} of ${retryDelaysMs.length}`);
+    log.info(`[ocr] Vision refused for capacity, retry ${i + 1} of ${retryDelaysMs.length}`);
     await sleep(retryDelaysMs[i]);
     attempt = await callVision(body, key, deadline);
   }

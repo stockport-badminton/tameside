@@ -16,6 +16,7 @@ const Fixture = require('../models/fixture');
 const SocialResultPost = require('../models/socialResultPost');
 const seasonModel = require('../models/season');
 const mailer = require('../utils/mailer');
+const log = require('../utils/log');
 
 // Report a match this many days after it was played. Same as Stockport.
 const DAYS_AGO = 6;
@@ -48,7 +49,7 @@ async function socialPostsNeedingAttention() {
       problem: r.problem,
     }));
   } catch (err) {
-    console.error(`[missing-scorecards] could not read the result-post queue: ${err.message}`);
+    log.error({ err }, '[missing-scorecards] could not read the result-post queue');
     return [];
   }
 }
@@ -70,7 +71,7 @@ async function rolloverNotice() {
         + `last squad change and before anyone edits teams for the next one: `
         + `node tools/season-archive.js ${r.season}.`;
   } catch (err) {
-    console.error(`[missing-scorecards] could not check the season rollover: ${err.message}`);
+    log.error({ err }, '[missing-scorecards] could not check the season rollover');
     return null;
   }
 }

@@ -26,6 +26,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const log = require('./log');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -91,7 +92,7 @@ function assetUrl(urlPath) {
   const hash = hashFor(urlPath);
   if (!hash) {
     // Say so rather than failing silently; the page still renders, on the short cache.
-    console.warn('assetUrl: could not hash', urlPath);
+    log.warn({ urlPath }, 'assetUrl: could not hash');
     return urlPath;
   }
   return urlPath + '?v=' + hash;

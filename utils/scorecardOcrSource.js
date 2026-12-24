@@ -15,6 +15,7 @@ const { s3Client } = require('./s3');
 // The module, not its members — see the note in controllers/scorecardOcrController.js.
 const vision = require('./scorecardVision');
 const { OcrFailure } = require('./ocrFailure');
+const log = require('./log');
 
 const BUCKET = process.env.S3_BUCKET_NAME || 'badmintontemp';
 
@@ -28,7 +29,7 @@ async function readCache(s3, key) {
     const cached = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: visionCacheKey(key) }));
     return JSON.parse(Buffer.from(await cached.Body.transformToByteArray()).toString());
   } catch (err) {
-    if (!isNoSuchKey(err)) console.log(`[ocr] vision cache read failed for ${key}: ${err.name}: ${err.message}`);
+    if (!isNoSuchKey(err)) log.warn({ err, key }, `[ocr] vision cache read failed for ${key}`);
     return null;
   }
 }
@@ -54,7 +55,7 @@ async function getVisionForKey(key, deps = {}) {
   s3.send(new PutObjectCommand({
     Bucket: BUCKET, Key: visionCacheKey(key),
     Body: JSON.stringify(annotated), ContentType: 'application/json',
-  })).catch((err) => console.log(`[ocr] vision cache write failed for ${key}: ${err.name}: ${err.message}`));
+  })).catch((err) => log.warn({ err, key }, `[ocr] vision cache write failed for ${key}`));
   return annotated;
 }
 

@@ -48,9 +48,11 @@ function load() {
   if (!fs.existsSync(LOCAL_FILE)) throw new Error(`utils/localEnv: no ${LOCAL_FILE}`);
   const result = plan(readEnv(LOCAL_FILE), readEnv(PROD_FILE), { ...process.env });
   Object.assign(process.env, result.set);
-  console.log(`[local-env] local database, ${result.inherited.length} keys from .env ` +
-    `(${result.inherited.join(', ') || 'none'}), ${result.blocked.length} blocked`);
-  if (result.missing.length) console.log(`[local-env] not in .env, so unset: ${result.missing.join(', ')}`);
+  // Straight to the terminal, not utils/log.js: this is a -r preload that runs before the
+  // app, and its job is to set the environment that logger reads.
+  process.stdout.write(`[local-env] local database, ${result.inherited.length} keys from .env ` +
+    `(${result.inherited.join(', ') || 'none'}), ${result.blocked.length} blocked\n`);
+  if (result.missing.length) process.stdout.write(`[local-env] not in .env, so unset: ${result.missing.join(', ')}\n`);
   return result;
 }
 

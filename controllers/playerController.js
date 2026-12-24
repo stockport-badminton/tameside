@@ -10,6 +10,7 @@ var Division = require('../models/division');
 var seasonModel = require('../models/season');
 var async = require('async');
 const authz = require('../utils/authz');
+const log = require('../utils/log');
 const TeamStrength = require('../models/teamStrength');
 const strengthModel = require('../utils/teamStrength');
 const { validationResult } = require('express-validator');
@@ -182,7 +183,6 @@ exports.all_player_stats = function (req, res,next){
   if (!authz.scopeStats(req, searchObj)) return renderStatsNotLinked(res);
 
   // console.log(regexParams)
-  console.log(searchObj)
   Player.newGetPlayerStats(searchObj, async function(err,result){
     if (err){
       return next(err)

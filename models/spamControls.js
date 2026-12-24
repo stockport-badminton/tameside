@@ -1,4 +1,5 @@
 const { sql } = require('../utils/db_connect');
+const log = require('../utils/log');
 
 // Blocklists and the submission log — see migrations/010_spam_controls.sql.
 //
@@ -53,7 +54,7 @@ async function ensureLoaded() {
   try {
     return await load();
   } catch (err) {
-    console.error('spamControls: could not load blocklists:', err.message);
+    log.error({ err }, 'spamControls: could not load blocklists');
     // Push the clock forward so a broken DB isn't retried on every single request.
     cache.loadedAt = Date.now();
     return cache;
@@ -82,7 +83,7 @@ exports.refreshIfStale = function (loader = load) {
     .then(loader)
     .catch(function (err) {
       cache.loadedAt = Date.now();
-      console.error('blocklist refresh failed:', err.message);
+      log.error({ err }, 'blocklist refresh failed');
     })
     .finally(function () { inFlight = null; });
   return inFlight;
@@ -204,7 +205,7 @@ exports.logSubmission = async function (entry) {
           (entry.excerpt || '').slice(0, 200) || null}
       )`;
   } catch (err) {
-    console.error('spamControls: could not log submission:', err.message);
+    log.error({ err }, 'spamControls: could not log submission');
   }
 };
 

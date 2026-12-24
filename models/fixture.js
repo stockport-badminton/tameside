@@ -7,6 +7,7 @@ find: (?!JOIN|join|oin|concat|oncat)([tamevgsortsinnplyIdhcwvuMkLfx_]{2,20})([uT
 replace: "$1$2"
 */
 const seasonModel = require('./season');
+const log = require('../utils/log');
 const seasonAt = require('./seasonAt');
 const { absoluteUrl, divisionResultsPath } = require('../utils/siteUrl');
 const { resultImagePath, resultStoryImagePath } = require('../utils/socialPaths');
@@ -148,8 +149,6 @@ ORDER BY date`);
 exports.getFixtureDetails = async function(searchObj, done){
     
     const filterArray = ['season','division','club','team','status','endDate','startDate']
-    console.log("passed to getFixtureDetails")
-    console.log(searchObj)
     let fixtureObj = {}
     let searchTerms = [];
     let sqlArray = []
@@ -316,7 +315,7 @@ exports.getFixtureDetails = async function(searchObj, done){
     -- fixture.id breaks ties: the ELO backfill rates in this order, and utils/eloChain
     -- has to agree with it about which of two fixtures on the same night came first.
     order by fixture.date asc, fixture.id asc`.catch(err => {
-      console.log(err.query)
+      log.error({ err, query: err.query }, 'getFixtureDetails query failed')
       return done(err)
     })
     // The catch above has already called done(err). Without this guard done fired again
@@ -332,7 +331,6 @@ exports.getFixtureDetails = async function(searchObj, done){
 
     
 exports.createScorecard = async function(fixtureObj,done){
-  console.log(fixtureObj)
   if (fixtureObj.date === undefined || fixtureObj.homeTeam === undefined || fixtureObj.awayTeam === undefined){
     return done(new Error("createScorecard: missing required fields (date, homeTeam, awayTeam)"));
   }
@@ -342,7 +340,6 @@ exports.createScorecard = async function(fixtureObj,done){
   } catch (err) {
     return done(err);
   }
-  console.log(result.statement.string)
   done(null,result);
 }
 
@@ -384,11 +381,9 @@ exports.getOutstandingFixtureId = async function(obj,done){
   // else below (which named an err that doesn't exist) could never run.
   if(typeof obj.homeTeam !== 'undefined' && typeof obj.awayTeam !== 'undefined'){
     // var sql = 'select id from (select fixture.id, homeTeam, awayTeam, status from fixture join season where season.name=? AND fixture.date > season.startDate) as a where awayTeam = ? AND homeTeam = ? AND status = "outstanding"';
-    console.log(`select a.id, division.name, division.rank from (SELECT id, homeTeam FROM (SELECT fixture.id, homeTeam, awayTeam, status FROM fixture JOIN season on season.name = ${seasonModel.current()} AND fixture.date > season.startDate) AS a WHERE awayTeam = ${obj.awayTeam} AND homeTeam = ${obj.homeTeam} AND status like 'outstanding') as a join team on a.homeTeam = team.id join division on team.division = division.id`)
     let result = await sql`select a.id, division.name, division.rank, a.lewis_round from (SELECT id, "homeTeam", lewis_round FROM (SELECT fixture.id, "homeTeam", "awayTeam", status, lewis_round FROM fixture JOIN season on season.name like ${seasonModel.current()} AND fixture.date > season."startDate") AS a WHERE "awayTeam" = ${obj.awayTeam} AND "homeTeam" = ${obj.homeTeam} AND status like 'outstanding') as a join team on a."homeTeam" = team.id join division on team.division = division.id`.catch(err => {
       return done(err)
     })
-    console.log(result.statement.string)
     if (!result.length){
         return done("no matching fixtures")
     }
@@ -415,8 +410,7 @@ exports.getOutstandingFixtureId = async function(obj,done){
         }
         where id = ${ fixtureId }
       `.catch(err => {
-        console.log(err.query)
-        console.log(err)
+        log.error({ err, query: err.query }, 'fixture updateById failed')
         return done(err)
       })
       done(null,rows);
@@ -785,7 +779,7 @@ FROM (SELECT "fixturePlayers".*, club.name
       return done(null, { sent: false, reason: "no homeTeam — nothing to announce" });
     }
     if (zapObject.host == '127.0.0.1:8080'){
-      console.log("zap not sent!");
+      log.info('zap not sent!');
       return done(null, { sent: false, reason: 'test env' });
     }
 
@@ -794,7 +788,9 @@ FROM (SELECT "fixturePlayers".*, club.name
     // The publish request waits on this. Grep Cloud Logging for `[timing]`.
     const started = Date.now();
     const timed = (result) => {
-      console.log(`[timing] publish: result-announcement ${Date.now() - started}ms ${result.sent ? 'ok' : 'failed'}`);
+      const ms = Date.now() - started;
+      const outcome = result.sent ? 'ok' : 'failed';
+      log.info({ timing: { stage: 'publish', step: 'result-announcement', ms, outcome } }, `[timing] publish: result-announcement ${ms}ms ${outcome}`);
       return done(null, result);
     };
 
@@ -838,7 +834,7 @@ FROM (SELECT "fixturePlayers".*, club.name
         if (!zapObject.fixtureId) throw new Error('sendResultZap needs the fixture id to queue the post');
 
         const queued = await SocialResultPost.enqueue(zapObject.fixtureId, configured.map(t => t.kind));
-        console.log(`result for fixture ${zapObject.fixtureId} queued for`, queued.map(q => q.target).join(', ') || 'nothing new');
+        log.info({ fixtureId: zapObject.fixtureId, targets: queued.map(q => q.target) }, `result for fixture ${zapObject.fixtureId} queued for ${queued.map(q => q.target).join(', ') || 'nothing new'}`);
         return timed({ sent: true, via: 'queue', queued: queued.map(q => q.target) });
       }
 
@@ -863,7 +859,7 @@ FROM (SELECT "fixturePlayers".*, club.name
       // string to the callback, which ignores it. Make fetches `imgGen` itself.
       return timed({ sent: true, via: 'make.com' });
     } catch (err) {
-      console.error('result announcement failed:', err.message);
+      log.error({ err }, 'result announcement failed');
       try { require('@sentry/node').captureException(err); } catch (_) { /* Sentry is a no-op without a DSN */ }
       return timed({ sent: false, reason: err.message });
     }
@@ -919,7 +915,7 @@ FROM (SELECT "fixturePlayers".*, club.name
       });
       done(null, result);
     } catch (err) {
-      if (!err.status) console.error('rearrange failed:', err.message);
+      if (!err.status) log.error({ err }, 'rearrange failed');
       done(err);
     }
   }
@@ -1007,8 +1003,7 @@ game on game."fixture" = ${fixtureId} AND game."fixture" = "fixture".id join
 "player" "awayPlayer1" on game."awayPlayer1" = "awayPlayer1".id join
 "player" "awayPlayer2" on game."awayPlayer2" = "awayPlayer2".id
 order by game.id`.catch(err => {
-        console.log(err)
-        console.log(err.query)
+        log.error({ err, query: err.query }, 'getScorecardDataById query failed')
         return done(err)
       })
       if (!result) { return; }

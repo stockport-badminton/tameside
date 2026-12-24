@@ -5,6 +5,7 @@
 // independent: a count that fails to load shows as nothing, never as a broken page, because
 // the page's first job is to be a list of links.
 const Sentry = require('@sentry/node');
+const log = require('../utils/log');
 const { GROUPS } = require('../utils/adminTools');
 const ClubRegistration = require('../models/clubRegistration');
 const MissedThree = require('../models/missedThree');
@@ -16,7 +17,7 @@ async function safely(label, fn) {
   try {
     return await fn();
   } catch (err) {
-    console.log(`[admin hub] count ${label} failed: ${err.message}`);
+    log.warn({ err, label }, `[admin hub] count ${label} failed`);
     Sentry.captureException(err, { tags: { step: 'admin hub count: ' + label } });
     return null;
   }

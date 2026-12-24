@@ -2,6 +2,7 @@
 // middleware/access.js can compose them (REARCH-04); behaviour unchanged.
 
 const authz = require('../utils/authz');
+const log = require('../utils/log');
 
 // Logged in is not enough (Nov 2026). The Auth0 tenant and its betaAccess flag are shared
 // with Stockport, so their approvals let people log in here: 22 of 112 accounts able to
@@ -16,7 +17,7 @@ function linkedGate(req) {
   if (authz.role(req) !== undefined || (req.user && req.user.player)) return 'ok';
   if (req.user && req.user.player === undefined) {
     if (req.session && !req.session.relinkTried) return 'relink';
-    console.log('[authz] member gate: link still unknown after a fresh login; letting through');
+    log.info('[authz] member gate: link still unknown after a fresh login; letting through');
     return 'ok';
   }
   return 'unlinked';

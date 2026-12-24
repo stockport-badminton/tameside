@@ -28,6 +28,7 @@
 
 const { GetObjectCommand, HeadObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const s3util = require('../utils/s3');
+const log = require('../utils/log');
 const meta = require('../utils/metaPublisher');
 const video = require('../utils/socialVideo');
 const Fixture = require('../models/fixture');
@@ -220,7 +221,7 @@ exports.generate = async function (req, res, next) {
     await uploadVideo(aspect, out.buffer);
     const took = Date.now() - started;
 
-    console.log(`[social-video] ${out.slides} slides, ${out.seconds}s, ${out.buffer.length} bytes, took ${took}ms`);
+    log.info({ slides: out.slides, seconds: out.seconds, bytes: out.buffer.length, tookMs: took }, `[social-video] ${out.slides} slides, ${out.seconds}s, ${out.buffer.length} bytes, took ${took}ms`);
 
     // Pay Meta's transcode here rather than in the post. See the note above CONTAINER_KEYS.
     //
@@ -244,10 +245,10 @@ exports.generate = async function (req, res, next) {
           containerId, caption, aspect, createdAt: new Date().toISOString(),
         });
         container = { containerId, tookMs: Date.now() - prepStarted };
-        console.log(`[social-video] instagram container ${containerId} ready in ${container.tookMs}ms`);
+        log.info({ containerId, tookMs: container.tookMs }, `[social-video] instagram container ${containerId} ready in ${container.tookMs}ms`);
       } catch (err) {
         container = { error: err.message };
-        console.error('[social-video] could not prepare the Instagram container:', err.message);
+        log.error({ err }, '[social-video] could not prepare the Instagram container');
       }
     }
 
@@ -265,7 +266,7 @@ exports.generate = async function (req, res, next) {
     // ffmpeg missing, or an encode that failed, is a 500 with the reason in the body —
     // this endpoint is driven by a scheduler and by a person with curl, and both need to
     // be told what went wrong rather than being handed the generic error page.
-    console.error('[social-video] generation failed:', err.message);
+    log.error({ err }, '[social-video] generation failed');
     next(err);
   }
 };

@@ -104,14 +104,17 @@ blocked, spam and unsub**. Until the token is set the route 404s, so it is inert
 
 A `blocked` or `bounce` event carries the receiving server's own text, which is the
 difference between "Outlook is blocking us" and a diagnosis. Events that mean somebody has
-stopped receiving mail are logged with `console.error`, so:
+stopped receiving mail are logged as errors (`utils/log.js`; structured since Dec 2026,
+so the text is `jsonPayload.message`, not `textPayload`):
 
 ```bash
 gcloud logging read \
-  'resource.labels.service_name="tameside-site" AND textPayload:"[mailjet]"' \
+  'resource.labels.service_name="tameside-site" AND jsonPayload.message:"[mailjet]"' \
   --project=avid-compound-429108-g9 --account=tameside.badders.results@gmail.com \
-  --freshness=30d --format="value(timestamp,textPayload)"
+  --freshness=30d --format="value(timestamp,severity,jsonPayload.message)"
 ```
+
+Before 24 Dec 2026 these lines are plain text: query `textPayload:"[mailjet]"` for those.
 
 Worth considering later: a small `email_event` table so complaints survive log retention
 and can be shown on an admin screen. Not built — logging covers the diagnosis, and the

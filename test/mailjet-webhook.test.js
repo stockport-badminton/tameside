@@ -11,6 +11,8 @@
 // that address in Mailjet, with no bounce and nothing in any log.
 
 const { describe, it, afterEach, mock } = require('node:test');
+const log = require('../utils/log');
+const { messageOf } = require('./helpers/captureLog');
 const assert = require('node:assert');
 const request = require('supertest');
 
@@ -55,7 +57,7 @@ describe('authentication', () => {
 describe('recording events', () => {
   it('logs a spam complaint loudly — this is the one that silently kills an address', withToken(async () => {
     const errors = [];
-    mock.method(console, 'error', (line) => errors.push(String(line)));
+    mock.method(log, 'error', (...a) => errors.push(messageOf(a)));
     const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
       event: 'spam', email: 'peter.taylor13@outlook.com', source: 'JMRP', CustomID: 'ScorecardReceived',
     });
@@ -70,7 +72,7 @@ describe('recording events', () => {
 
   it('captures the receiving server\'s own words on a block', withToken(async () => {
     const errors = [];
-    mock.method(console, 'error', (line) => errors.push(String(line)));
+    mock.method(log, 'error', (...a) => errors.push(messageOf(a)));
     await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
       event: 'blocked', email: 'someone@outlook.com',
       error_related_to: 'recipient', error: 'user unknown',
@@ -84,7 +86,7 @@ describe('recording events', () => {
 
   it('distinguishes a hard bounce from a soft one', withToken(async () => {
     const errors = [];
-    mock.method(console, 'error', (line) => errors.push(String(line)));
+    mock.method(log, 'error', (...a) => errors.push(messageOf(a)));
     await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send([
       { event: 'bounce', email: 'gone@example.com', hard_bounce: true },
       { event: 'bounce', email: 'full@example.com', hard_bounce: false },
@@ -94,8 +96,6 @@ describe('recording events', () => {
   }));
 
   it('accepts a grouped array and reports how many it took', withToken(async () => {
-    mock.method(console, 'error', () => {});
-    mock.method(console, 'log', () => {});
     const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send([
       { event: 'sent', email: 'a@b.com' },
       { event: 'open', email: 'a@b.com' },
@@ -118,11 +118,9 @@ describe('recording events', () => {
 
 describe('a login cull warning that did not arrive', () => {
   const AuthCull = require('../models/authCull');
-  const quiet = () => { mock.method(console, 'error', () => {}); mock.method(console, 'log', () => {}); };
 
   it('is recorded against the account it was sent for, with the server\'s words and time',
     withToken(async () => {
-      quiet();
       const calls = [];
       mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
       const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
@@ -137,7 +135,6 @@ describe('a login cull warning that did not arrive', () => {
     }));
 
   it('a block counts too; spam, opens and other emails\' bounces do not', withToken(async () => {
-    quiet();
     const calls = [];
     mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
     await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send([
@@ -152,8 +149,7 @@ describe('a login cull warning that did not arrive', () => {
   it('without an account id (sent before the payload existed) records nothing, and says so',
     withToken(async () => {
       const errors = [];
-      mock.method(console, 'error', (l) => errors.push(String(l)));
-      mock.method(console, 'log', () => {});
+      mock.method(log, 'error', (...a) => errors.push(messageOf(a)));
       const calls = [];
       mock.method(AuthCull, 'recordBounce', async (...a) => { calls.push(a); return true; });
       const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
@@ -165,7 +161,6 @@ describe('a login cull warning that did not arrive', () => {
     }));
 
   it('answers 500 when recording fails, so Mailjet retries', withToken(async () => {
-    quiet();
     mock.method(AuthCull, 'recordBounce', async () => { throw new Error('db down'); });
     const res = await request(app).post(`/webhooks/mailjet?t=${TOKEN}`).send({
       event: 'bounce', email: 'x@y.com', CustomID: 'LoginInactive', Payload: 'auth0|abc',

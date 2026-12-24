@@ -4,7 +4,7 @@
 // four: Page, Instagram feed, Instagram story, Page story) and then the results email —
 // against Firebase Hosting's 60s cut. Stockport measured 16-51s for the same flow
 // (league-site HARD-47, e3ffe09), and the request log can only give the total. These lines
-// say where the time goes. Grep Cloud Logging for `[timing]`.
+// say where the time goes. Query Cloud Logging on `jsonPayload.timing.stage`.
 
 const { describe, it, before, after, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert');
@@ -23,9 +23,21 @@ const Fixture = require('../models/fixture');
 
 const TIMING = /^\[timing\] (\S+): (.+) (\d+)ms (ok|failed)$/;
 
+// The message text, which is what Cloud Logging is searched by; each `[timing]` line must
+// also carry the same facts as `jsonPayload.timing` (utils/log.js, REARCH-09 part B).
+const log = require('../utils/log');
 function captureLogs() {
   const lines = [];
-  mock.method(console, 'log', (...args) => { lines.push(args.join(' ')); });
+  mock.method(log, 'info', (fields, message) => {
+    const text = typeof fields === 'string' ? fields : message;
+    const m = String(text).match(TIMING);
+    if (m) {
+      assert.ok(fields && fields.timing, 'a [timing] line without a timing field: ' + text);
+      const { stage, step, ms, outcome } = fields.timing;
+      assert.deepStrictEqual([stage, step, String(ms), outcome], [m[1], m[2], m[3], m[4]]);
+    }
+    lines.push(text);
+  });
   return lines;
 }
 

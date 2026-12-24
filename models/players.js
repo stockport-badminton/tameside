@@ -1,6 +1,7 @@
 const { sql } = require('../utils/db_connect');
 const levenshtein = require('js-levenshtein');
 const seasonModel = require('./season');
+const log = require('../utils/log');
 const seasonAt = require('./seasonAt');
 const { rankByName } = require('../utils/nameMatch');
 
@@ -70,8 +71,7 @@ exports.updateBulk = async function(BatchObj,done){
             sql(arrayObj, BatchObj.fields)
         }
         where id = ${ idArray[0] } returning *`.catch(err => {
-            console.log('main query error')
-            console.log(err.query)
+            log.error({ err, query: err.query }, 'main query error')
             errsArray.push(err);
         })
         succcessArray.push(result) 
@@ -79,9 +79,7 @@ exports.updateBulk = async function(BatchObj,done){
 
         if (typeof emailArray[0] !== 'undefined' && emailArray[0] != ''){
         let emailResult = await sql`update ${sql(BatchObj.tablename)} set "playerEmail" =  pgp_sym_encrypt(${emailArray[0]},${process.env.DB_ENCODE}) where id = ${ idArray[0] } returning *`.catch(err => {
-          console.log('email query error')
-          console.log(err)
-          console.log(err.query)
+          log.error({ err, query: err.query }, 'email query error')
           errsArray.push(err);
       })
         succcessArray.push(emailResult) 
@@ -89,9 +87,7 @@ exports.updateBulk = async function(BatchObj,done){
     }
     if (typeof telArray[0] !== 'undefined' && telArray[0] != ''){
         let telResult = await sql`update ${sql(BatchObj.tablename)} set "playerTel" =  pgp_sym_encrypt(${telArray[0]},${process.env.DB_ENCODE}) where id = ${ idArray[0] } returning *`.catch(err => {
-          console.log('telephone query error')
-          console.log(err)
-          console.log(err.query)
+          log.error({ err, query: err.query }, 'telephone query error')
           errsArray.push(err);
       })
         succcessArray.push(telResult) 
@@ -120,8 +116,7 @@ exports.updateBulk = async function(BatchObj,done){
     } 
     // console.log(containerArray);
     if (errsArray.length > 0 ){
-      console.log('errsArray')
-      console.log(errsArray)
+      log.error({ err: errsArray[0], errors: errsArray.length }, 'player batch update failed')
         return done(errsArray)
     }
     else {
@@ -448,7 +443,6 @@ exports.getPlayedUpCounts = async function(done){
 exports.newGetPlayerStats = async function(searchObj,done){
   const filterArray = ['season','division','club','team','gameType','gender']
   // console.log("passed to getFixtureDetails")
-  console.log(searchObj)
   let fixtureObj = {}
   let searchTerms = [];
   let sqlArray = []
@@ -476,7 +470,6 @@ exports.newGetPlayerStats = async function(searchObj,done){
     
     let firstYear = parseInt(season.slice(0,4))
     let secondYear = parseInt(season.slice(4))
-    console.log(firstYear+ " "+ secondYear)
     if (secondYear - firstYear != 1){
       return false
     }
@@ -496,30 +489,26 @@ exports.newGetPlayerStats = async function(searchObj,done){
       || !await seasonModel.hasHistory(searchObj.season)){
     seasonVal = seasonString
     season = ""
-    console.log("no season");
+    log.debug('no season');
   }
   else {
     season = searchObj.season;
     seasonVal = searchObj.season;
   }
   if (!searchObj.division){
-    console.log("no division id");
+    log.debug('no division id');
     whereValue.push("%");
   }
   else {
     whereValue.push(searchObj.division)
   }
-  console.log(whereTerms)
-  console.log(whereValue);
 
   if (whereTerms.length > 0) {
     var conditions = whereTerms.join(' AND ');
-    console.log(conditions);
     conditions = ' WHERE '+ conditions
   }
   var seasonArray = [seasonVal,seasonVal,seasonVal,seasonVal]
   whereValue = seasonArray.concat(whereValue)
-  console.log(whereValue)
   
   let result = await sql`with
   "seasonFixture" as (
@@ -726,7 +715,7 @@ GROUP BY
 ORDER BY
   "Points" DESC;
 `.catch(err => {
-  console.log(err.query)
+  log.error({ err, query: err.query }, 'newGetPlayerStats query failed')
   return done(err)
   
    ;
@@ -744,7 +733,6 @@ ORDER BY
 exports.newGetPairStats = async function(searchObj,done){
   const filterArray = ['season','division','club','team','gameType','gender']
   // console.log("passed to getFixtureDetails")
-  console.log(searchObj)
   let fixtureObj = {}
   let searchTerms = [];
   let sqlArray = []
@@ -769,7 +757,6 @@ exports.newGetPairStats = async function(searchObj,done){
   const checkSeason = async function(season){
     let firstYear = parseInt(season.slice(0,4))
     let secondYear = parseInt(season.slice(4))
-    console.log(firstYear+ " "+ secondYear)
     if (secondYear - firstYear != 1){
       return false
     }
@@ -790,7 +777,7 @@ exports.newGetPairStats = async function(searchObj,done){
       || !await seasonModel.hasHistory(searchObj.season)){
     seasonVal = seasonString
     season = ""
-    console.log("no season");
+    log.debug('no season');
   }
   else {
     season = searchObj.season;
@@ -973,7 +960,7 @@ GROUP BY
 ORDER BY
   "winRate" DESC,
   "Points" DESC`.catch(err => {
-    console.log(`err: ${err}, ${err.query}`)
+    log.error({ err, query: err.query }, 'newGetPairStats query failed')
     return done(err) ;
     })
     // The catch above has already called done(err). Returning from it leaves
@@ -1042,7 +1029,7 @@ exports.getEmails = async function(searchTerms, done){
 
 exports.findElgiblePlayersFromTeamId = async function(id,gender,done){
   let result = await sql`select player.id, player.first_name, player.family_name, b.rank as "teamRank", player.rank as "playerRank" from (select team.id, team.name, team.rank from (SELECT club.id, club.name, team.rank as "originalRank" FROM team JOIN club on team.club = club.id AND team.id = ${id}) as a join team on a.id = team.club AND team.rank >= "originalRank") as b join player on player.team = b.id AND player.gender like ${gender} order by b.rank asc,player.rank asc, player.first_name`.catch(err => {
-    console.log(err.query)
+    log.error({ err, query: err.query }, 'findElgiblePlayersFromTeamId query failed')
     return done(err) ;
   })
   // console.log(result.statement.string)
@@ -1070,9 +1057,8 @@ exports.getEligibleByTeamName = async function(teamName, done){
 }
 
 exports.getEligiblePlayersAndSelectedById = async function(first, second, teamId,gender,done,third = 0, fourth = 0){
-  console.log(`SELECT player.id ,player.first_name ,player.family_name, case when player.id = ${first} then 1 else 0 end as first, case when player.id = ${second} then 1 else 0 end as second, case when player.id = ${third} then 1 else 0 end as third, case when player.id = ${fourth} then 1 else 0 end as fourth FROM ( SELECT team.id ,team.name ,team.rank FROM ( SELECT club.id ,club.name ,team.rank AS originalRank FROM team JOIN club on team.club = club.id AND team.id = ${teamId} ) AS a JOIN team on a.id = team.club AND team.rank >= originalRank ) AS b JOIN player on player.team = b.id AND player.gender like ${gender}`)
   let result = await sql`SELECT player.id ,player.first_name ,player.family_name, case when player.id = ${first} then 1 else 0 end as first, case when player.id = ${second} then 1 else 0 end as second, case when player.id = ${third} then 1 else 0 end as third, case when player.id = ${fourth} then 1 else 0 end as fourth FROM ( SELECT team.id ,team.name ,team.rank FROM ( SELECT club.id ,club.name ,team.rank AS originalRank FROM team JOIN club on team.club = club.id AND team.id = ${teamId} ) AS a JOIN team on a.id = team.club AND team.rank >= originalRank ) AS b JOIN player on player.team = b.id AND player.gender like ${gender}`.catch(err => {
-    console.log(err.query)
+    log.error({ err, query: err.query }, 'getEligiblePlayersAndSelectedById query failed')
     return done(err) ;
   })
   done(null,result);
@@ -1488,8 +1474,7 @@ team on player.team = team.id join
 division on team.division = division.id
 where player.id = ${player}
 limit 1`.catch(err => {
-    console.log(err.query)
-    console.error(err)
+    log.error({ err, query: err.query }, 'getPrevRating query failed')
     return err ;
   })
   if (result.length > 0){

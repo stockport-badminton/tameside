@@ -13,6 +13,7 @@ let Division = require('../models/division');
 let Venue = require('../models/venue');
 let seasonModel = require('../models/season');
 const render404 = require('../utils/render404');
+const log = require('../utils/log');
 
 const client = contentful.createClient({
   space: process.env.CONTENTFUL_SPACE,
@@ -26,7 +27,7 @@ exports.team_list = function(req,res,next) {
   Team.getAll(function(err,rows){
     if(err){
       res.send(err);
-      console.log(err);
+      log.error({ err }, 'team list failed');
     }
     else{
       // console.log(result)
@@ -40,7 +41,7 @@ exports.team_search = function(req,res,next) {
   Team.getTeams(req.body,function(err,rows){
     if(err){
       res.send(err);
-      console.log(err);
+      log.error({ err }, 'team search failed');
     }
     else{
       // console.log(result)
@@ -79,14 +80,14 @@ exports.lewis_draw = async function(req, res,next) {
     try {
       ties = await lewisTies()
     } catch (err) {
-      console.error('[lewis] tie dates failed:', err.message)
+      log.error({ err }, '[lewis] tie dates failed')
     }
   }
 
   Team.getLewis(searchObj,function(err,rows){
     if(err){
       next(err);
-      console.log(err)
+      log.error({ err }, 'Lewis draw lookup failed')
     }
     else{
       var otherArray = rows.reduce(function(obj,row){
@@ -339,7 +340,7 @@ exports.admin_lewis_result = async function (req, res, next) {
       if (flags.unflagged.length) msg += `; no longer Lewis ties, league only: ${list(flags.unflagged)}`;
       if (flags.restored.length) msg += `; Lewis ties again: ${list(flags.restored)}`;
     } catch (err) {
-      console.error('[lewis] reconcile failed:', err.message);
+      log.error({ err }, '[lewis] reconcile failed');
       msg += '; could NOT update the fixture flags: ' + err.message;
     }
     res.redirect('/admin/lewis?msg=' + encodeURIComponent(msg));

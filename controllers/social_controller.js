@@ -36,6 +36,7 @@ const socialCard = require('../utils/socialCard');
 const fs = require('fs').promises;
 const { getAllLeagueTables } = require('../models/league');
 const Fixture = require('../models/fixture');
+const log = require('../utils/log');
 const { stripImageExt } = require('../utils/socialPaths');
 
 const GENERATED_DIR = 'static/images/generated';
@@ -207,7 +208,7 @@ exports.social_get_result = async function (req, res, next) {
     // failing to write it must not fail the request that serves the bytes that do work.
     // Delete this once the results webhook is retired.
     writeLegacyResultCard(card).catch(err =>
-      console.log('legacy result card not written:', err.message));
+      log.warn({ err }, 'legacy result card not written'));
 
     res.type('image/jpeg').set('Cache-Control', SOCIAL_IMAGE_CACHE_CONTROL).send(buffer);
   } catch (err) {

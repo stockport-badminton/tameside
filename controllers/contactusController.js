@@ -1,5 +1,6 @@
 // Every send goes through utils/mailer.js, which owns the one Mailjet client.
 const mailer = require('../utils/mailer');
+const log = require('../utils/log');
 const { absoluteUrl } = require('../utils/siteUrl');
 var Club = require('../models/club.js');
 var Player = require('../models/players.js');
@@ -37,13 +38,12 @@ function validCaptcha(value,{req}){
         return value
       }
       else {
-        console.log('recaptcha fail')
+        log.info('recaptcha fail')
         return false
       }
     })
     .catch(err => {
-      console.log("error")
-      console.log(err)
+      log.error({ err }, 'recaptcha check failed')
       return false
     })
 }
@@ -180,7 +180,7 @@ exports.new_user = async function(req,res,next){
     .then(() => res.sendStatus(200))
     .catch(error => {
       _signupNotifiedAt.delete(id);
-      console.log(error.toString());
+      log.error({ err: error }, 'signup notification failed');
       return next(error);
     });
 }
@@ -205,11 +205,9 @@ function refuseNoRecipient(req, res, message) {
 }
 
 exports.contactus = function(req, res,next){
-  console.log(req.body)
   var errors = validationResult(req);
   if (!errors.isEmpty()) {
-      console.log("errors array");
-      console.log(errors.array());
+      log.debug({ errors: errors.array() }, 'errors array');
       // `req._spamReason` is set by the blocklist validators; anything else that failed
       // validation is a real person getting a field wrong, which is worth telling apart
       // from spam in the log. A rising 'validation' count on /admin/spam means the form
@@ -263,7 +261,7 @@ exports.contactus = function(req, res,next){
       }
       Club.getContactDetailsById(req.body.clubSelect, function(err,rows){
         if (err){
-          console.log(err);
+          log.error({ err }, 'contact form club lookup failed');
           next(err);
         }
         else {
@@ -281,7 +279,7 @@ exports.contactus = function(req, res,next){
               });
             })
             .catch(error => {
-              console.log(error.toString());
+              log.error({ err: error }, 'contact form send failed');
               return next(error);
             })
         }
@@ -333,7 +331,7 @@ exports.contactus = function(req, res,next){
         });
       })
       .catch(error => {
-        console.log(error.toString());
+        log.error({ err: error }, 'contact form send failed');
         return next(error);
       })
     }
@@ -343,7 +341,7 @@ exports.contactus = function(req, res,next){
 exports.contactus_get = function(req, res,next) {
     Club.getAll(function(err,rows){
       if(err){
-        console.log(err);
+        log.error({ err }, 'contact form club list failed');
         next(err);
       }
       else {
@@ -457,7 +455,7 @@ exports.admin_distribution_send = async function(req, res, next) {
     });
     res.json({ ok: true, sent: emails.length });
   } catch (err) {
-    console.error('distribution send failed:', err && err.toString());
+    log.error({ err }, 'distribution send failed');
     res.status(500).json({ error: 'Sending failed — please try again.' });
   }
 };

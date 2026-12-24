@@ -1,5 +1,6 @@
 const { isoDay } = require('../utils/ukDate');
 const { sql } = require('../utils/db_connect');
+const log = require('../utils/log');
 
 // Single source of truth for "which season is current". Historically each model
 // inlined its own `new Date().getMonth()` math to build the season string, which
@@ -34,7 +35,7 @@ exports.init = async function () {
       _matchDates = matchDatesFrom(rows, new Date());
     }
   } catch (err) {
-    console.error('season.init failed; using date-based fallback:', err.message);
+    log.error({ err }, 'season.init failed; using date-based fallback');
   }
   return { current: exports.current(), previous: exports.previous() };
 };

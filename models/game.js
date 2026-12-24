@@ -1,5 +1,6 @@
 const { sql } = require('../utils/db_connect');
 const seasonModel = require('./season');
+const log = require('../utils/log');
 
 // POST
 
@@ -18,7 +19,6 @@ exports.createBatch = async function(BatchObj,done){
       let rows = sql`insert into ${sql(BatchObj.tablename)} ${ sql(BatchObj.data) }`.catch(err => {
         return done(err)
       })
-      console.log(rows)
       done(null,rows);
     }
     else{
@@ -46,10 +46,7 @@ exports.updateById = async function(gameObj,gameId,done){
         }
         where id = ${ gameId }
       `.catch(err => {
-        console.log(Object.values(gameObj))
-        console.log(Object.keys(gameObj))
-        console.log(`${gameId} : ${JSON.stringify(gameObj)}`)
-        console.log(JSON.stringify(err))
+        log.error({ err, gameId, game: gameObj }, 'game updateById failed')
         // console.log(err.query)
         return done(err)
       })
@@ -58,7 +55,7 @@ exports.updateById = async function(gameObj,gameId,done){
       return done(null,rows);
     }
     else {
-      console.error(`no gameobj or id: ${JSON.stringify(gameObj)}, ${gameId}`)
+      log.error({ gameId, game: gameObj }, 'no gameobj or id')
       // Was done(err), with no err in scope: a ReferenceError instead of a callback.
       return done(new Error('updateById needs a game object and an id'));
     }

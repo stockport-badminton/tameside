@@ -6,6 +6,7 @@
 
 const Push = require('../models/push');
 const push = require('../utils/push');
+const log = require('../utils/log');
 const subs = require('../utils/push/subscription');
 const { siteUrl } = require('../utils/siteUrl');
 const { isSuperAdmin } = require('../utils/authz');
@@ -115,12 +116,12 @@ exports.reminders = async function(req, res) {
   const dry = superadmin && req.query.dry === '1';
   try {
     const summary = await push.runReminders(when, { date, dry });
-    console.log('[push] reminders run', JSON.stringify({ caller: req.pushCaller, ...summary }));
+    log.info({ caller: req.pushCaller, ...summary }, '[push] reminders run');
     res.json(summary);
   } catch (err) {
     // A non-2xx shows as a failed run in Cloud Scheduler.
     const status = /^when must be/.test(err.message) ? 400 : 500;
-    if (status === 500) console.error('[push] reminders failed', when, err);
+    if (status === 500) log.error({ err, when }, '[push] reminders failed');
     res.status(status).json({ error: err.message });
   }
 };

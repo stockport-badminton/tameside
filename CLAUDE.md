@@ -1032,6 +1032,38 @@ after the page, so it missed load-time errors; Stockport measured 3 issues in 90
 - **CSP**: the Sentry hosts and `worker-src blob:` went with it. **Turning on canvas
   recording in PostHog needs `blob:` back in `worker-src`**, or recording stops silently.
 
+### Logging (`utils/log.js`)
+
+Every server log line goes through `utils/log.js`, a pino logger (Stockport's REARCH-09
+part B, `56a42e7`, ported 24 Dec 2026). **No `console.` in app code**:
+`test/no-console.test.js` fails on one in `app.js`, `server.js`, `controllers/`, `models/`,
+`utils/`, `middleware/` (views are browser code; `tools/` and `scripts/` talk to a
+terminal). `log.info('msg')`, or fields first: `log.error({ err, fixtureId }, '[x] failed')`.
+
+- **On Cloud Run each line is one JSON object**: `severity` and `message` are Cloud
+  Logging's names, the rest is `jsonPayload`. Before this a `console.error` had no
+  severity at all, a multi-line value became one entry per line, and nothing said which
+  request wrote it. So **query `jsonPayload.message`, not `textPayload`**:
+  `jsonPayload.message =~ "\[ocr\] read failed"`, `severity>=ERROR`. Bracket prefixes
+  (`[ocr]`, `[db]`, `[authz]`, `[push]`…) were kept verbatim. Older lines are text.
+- **Every line in a request carries its trace** (`log.requestIds`, first middleware in
+  `app.js`, from `X-Cloud-Trace-Context`), so the console's request view shows a request's
+  lines under it; `jsonPayload.requestId` groups them in a query.
+- **`[timing]` lines also carry `jsonPayload.timing { stage, step, ms, outcome }`.**
+- **An error goes in as `err`**, through `serializeErr`: type, message, code, status,
+  stack, nothing else (an SDK error's own properties can hold request config and tokens).
+- **`mixin` returns a copy of the request's context, never the store.** pino merges each
+  line's fields INTO the object `mixin` returns, so returning the store made every line's
+  fields (an `err` included) ride on each later line of the request. Stockport's copy has
+  that bug; `test/log.test.js` pins ours.
+- **Debug is dropped in production.** Request bodies, mail bodies and contact details go
+  there or nowhere. `LOG_LEVEL=debug` turns it on.
+- Silent under `NODE_ENV=test`: a test that cares about a line spies on the logger with
+  `test/helpers/captureLog.js` (`lines()` renders each call as the production JSON).
+  Locally it prints one readable line per call, with the stack under an error.
+- Sentry breadcrumbs, which its console integration used to collect, are added by the
+  logger's `logMethod` hook.
+
 ### PostHog (analytics and session recordings)
 
 Ported from Stockport 10 Oct 2026; **the site's only analytics since 2 Nov 2026**, when

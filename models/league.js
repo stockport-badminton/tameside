@@ -1,6 +1,7 @@
 const { sql, withRetry } = require('../utils/db_connect');
 const seasonModel = require('./season');
 const seasonAt = require('./seasonAt');
+const log = require('../utils/log');
 
 // POST
 
@@ -236,7 +237,7 @@ exports.movingPlaces = async function() {
     const n = row ? Number.parseInt(row.value, 10) : NaN;
     return Number.isInteger(n) && n >= 0 && n <= 4 ? n : DEFAULT_MOVING;
   } catch (err) {
-    console.log('[league] promotion_places unreadable, using the default', err.message);
+    log.warn({ err }, '[league] promotion_places unreadable, using the default');
     return DEFAULT_MOVING;
   }
 }

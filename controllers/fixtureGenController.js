@@ -1,5 +1,6 @@
 const { generateFixtureCalendar, getSeasonDates, computeStats, getLewisShieldQFWindow, getLewisEarlyWindows } = require('../utils/fixtureScheduler');
 const fixtureGenModel = require('../models/fixtureGenModel');
+const log = require('../utils/log');
 
 // Not req.get('host') — Firebase rewrites Host to the run.app hostname (utils/siteUrl.js).
 const { absoluteUrl } = require('../utils/siteUrl');
@@ -139,7 +140,7 @@ exports.renderFixtures = function (req, res) {
 
     fixtureGenModel.getLewisConstraints(seasonDates.season, function (err, lewisConstraints) {
       if (err) {
-        console.error('Failed to load Lewis constraints (continuing without):', err);
+        log.error({ err }, 'Failed to load Lewis constraints (continuing without)');
         lewisConstraints = { r1Pairs: [], r2Pairs: [], qfPairs: [], qfPermutations: [] };
       }
 
@@ -172,7 +173,7 @@ exports.renderFixtures = function (req, res) {
         );
 
         fixtureGenModel.saveDraftFixtures(calendar, seasonDates.season, function (err) {
-          if (err) console.error('Failed to save draft fixtures:', err);
+          if (err) log.error({ err }, 'Failed to save draft fixtures');
           res.render('fixtures-gen', buildRenderContext(req, calendar, divisions, seasonDates, stats, lewisConstraints, {
             isDraft: false,
             generatedAt: new Date(),
@@ -194,7 +195,7 @@ exports.regenerateFixtures = function (req, res) {
 
     fixtureGenModel.getLewisConstraints(seasonDates.season, function (err, lewisConstraints) {
       if (err) {
-        console.error('Failed to load Lewis constraints (continuing without):', err);
+        log.error({ err }, 'Failed to load Lewis constraints (continuing without)');
         lewisConstraints = { r1Pairs: [], r2Pairs: [], qfPairs: [], qfPermutations: [] };
       }
 
@@ -210,7 +211,7 @@ exports.regenerateFixtures = function (req, res) {
 
       fixtureGenModel.saveDraftFixtures(calendar, seasonDates.season, function (err) {
         if (err) {
-          console.error('Failed to save regenerated fixtures:', err);
+          log.error({ err }, 'Failed to save regenerated fixtures');
           return res.status(500).send('Error saving fixtures');
         }
         res.redirect('/fixture-gen');
@@ -226,10 +227,10 @@ exports.publishFixtures = function (req, res) {
 
   fixtureGenModel.publishDraftFixtures(seasonDates.season, function (err, count) {
     if (err) {
-      console.error('Publish failed:', err);
+      log.error({ err }, 'Publish failed');
       return res.status(500).send('Publish failed: ' + err.message);
     }
-    console.log(`Published ${count} fixtures for season ${seasonDates.season}`);
+    log.info({ count, season: seasonDates.season }, `Published ${count} fixtures for season ${seasonDates.season}`);
     res.redirect('/fixture-gen?published=1');
   });
 };

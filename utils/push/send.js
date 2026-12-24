@@ -7,6 +7,7 @@
 const webpush = require('web-push');
 const Push = require('../../models/push');
 const { siteUrl } = require('../siteUrl');
+const log = require('../log');
 
 const CONCURRENCY = 25;
 
@@ -58,7 +59,7 @@ async function sendNotifications(notifications, opts = {}) {
         if (err.statusCode === 404 || err.statusCode === 410) dead.add(s.id);
         else {
           summary.failed++;
-          console.warn('[push] send failed', JSON.stringify({ statusCode: err.statusCode, body: err.body, message: err.statusCode ? undefined : err.message }));
+          log.warn({ err, statusCode: err.statusCode, body: err.body }, '[push] send failed');
         }
       }
     }));

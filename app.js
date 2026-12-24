@@ -5,6 +5,9 @@
 // can auto-instrument them. No-op unless SENTRY_DSN is set (see instrument.js).
 require('./instrument');
 const Sentry = require('@sentry/node');
+// Every log line goes through this (REARCH-09 part B): JSON with a severity and the
+// request's trace on Cloud Run, one readable line in a terminal.
+const log = require('./utils/log');
 
 // Registered straight after Sentry so an unhandled rejection from one of the many
 // unguarded async model callbacks fails that request instead of killing the container.
@@ -40,6 +43,10 @@ if (!process.env.AUTH0_DOMAIN) {
 
 const app = express()
 const port = 8080
+
+// First, so every line logged while handling a request carries its id and, on Cloud Run,
+// the trace field that files it under the request in Cloud Logging (utils/log.js).
+app.use(log.requestIds);
 
 // ---------------------------------------------------------------------------
 // Security response headers
@@ -143,12 +150,12 @@ const access = require('./middleware/access');
 // Say so at boot when this process is on the local copy (BL-06, LOCAL_DATABASE_URL), so
 // nobody has to wonder which database a dev server is writing to. Production says nothing.
 const { IS_LOCAL: DB_IS_LOCAL, DB_TARGET } = require('./utils/db_connect');
-if (DB_IS_LOCAL) console.log('[db] using the LOCAL database:', DB_TARGET);
+if (DB_IS_LOCAL) log.info({ target: DB_TARGET }, '[db] using the LOCAL database');
 
 app.locals.pastSeasons = [];
 seasonModel.init()
   .then(function (resolved) {
-    console.log('Season resolved:', resolved.current, '(previous', resolved.previous + ')');
+    log.info({ season: resolved.current, previous: resolved.previous }, 'Season resolved: ' + resolved.current);
     return seasonModel.getAll();
   })
   .then(function (rows) {
@@ -174,10 +181,10 @@ seasonModel.init()
     return filterState.init();
   })
   .then(function (counts) {
-    if (counts) console.log('Filter options loaded:', counts.divisions, 'divisions,', counts.seasons, 'seasons');
+    if (counts) log.info({ divisions: counts.divisions, seasons: counts.seasons }, 'Filter options loaded');
   })
   .catch(function (err) {
-    console.error('Season init/getAll failed:', err.message);
+    log.error({ err }, 'Season init/getAll failed');
   });
 
 // Warm the blocklist cache, because the sitewide IP check below reads it synchronously on
@@ -423,7 +430,7 @@ var strategy = new Auth0Strategy(
       // below — a missing table would otherwise strip every admin at login.
       var LOOKUP_FAILED = {};
       var linked = Player.getLinkedPlayerByAuthId(profile.id).catch(function (err) {
-        console.error('[authz] player link lookup failed at login:', err.message);
+        log.error({ err }, '[authz] player link lookup failed at login');
         Sentry.captureException(err);
         return LOOKUP_FAILED;
       });
@@ -443,7 +450,7 @@ var strategy = new Auth0Strategy(
         // otherwise serving fine, so log it and continue with no role: the failure
         // direction is toward less privilege, never more. Same principle as
         // models/spamControls never failing closed.
-        console.error('[authz] role lookup failed at login:', err.message);
+        log.error({ err }, '[authz] role lookup failed at login');
         Sentry.captureException(err);
         // Unknown, not unlinked: see middleware/secured.js linkedGate.
         return done(null, SessionUser.fromLogin(profile, { authRow: null, linkUnknown: true }));
@@ -628,10 +635,9 @@ app.use(filterState.middleware)
           const signedUrl = await getSignedUrl(s3, command, { expiresIn: 60 });
           // Not the URL: it carries the access key id and a live write signature, and
           // stdout is Cloud Logging. The key is all a log reader needs.
-          console.log('[sign-s3] presigned PUT', fileName);
+          log.info({ key: fileName }, '[sign-s3] presigned PUT');
           res.json({ signedUrl })
       } catch (err) {
-          console.error(err);
           next(err);
       }
   });
@@ -799,7 +805,6 @@ app.get('/lewis-shield/:season', access.public, team_controller.lewis_draw);
 
 
 app.get('/populated-scorecard/:division/:home_team/:away_team/:home_man_1/:home_man_2/:home_man_3/:home_man_4/:home_lady_1/:home_lady_2/:away_man_1/:away_man_2/:away_man_3/:away_man_4/:away_lady_1/:away_lady_2/:Game1homeScore/:Game1awayScore/:Game2homeScore/:Game2awayScore/:Game3homeScore/:Game3awayScore/:Game4homeScore/:Game4awayScore/:Game5homeScore/:Game5awayScore/:Game6homeScore/:Game6awayScore/:Game7homeScore/:Game7awayScore/:Game8homeScore/:Game8awayScore/:Game9homeScore/:Game9awayScore/:Game10homeScore/:Game10awayScore/:Game11homeScore/:Game11awayScore/:Game12homeScore/:Game12awayScore/:Game13homeScore/:Game13awayScore/:Game14homeScore/:Game14awayScore/:Game15homeScore/:Game15awayScore/:Game16homeScore/:Game16awayScore/:Game17homeScore/:Game17awayScore/:Game18homeScore/:Game18awayScore', access.member, (req,res,next) => {
-  console.log(req.params)
   fixture_controller.fixture_populate_scorecard_fromUrl(req,res,next)
 })
 
@@ -1012,7 +1017,7 @@ app.get('/populated-scorecard-beta/:id(\\d+)', access.superadmin, fixture_contro
       // part worth having when a login bounces back to /login.
       if (err) { return next(err); }
       if (!user) {
-        console.log('[auth] callback without a user:', info && info.message ? info.message : info)
+        log.info({ reason: info && info.message ? info.message : info }, '[auth] callback without a user')
         /* res.render('failed-login', {
           static_path:'/static',
           theme:process.env.THEME || 'flatly',
@@ -1157,7 +1162,7 @@ app.use(function(error, req, res, next) {
       if (status >= 400 && status < 500) {
         return res.status(status).json({ ok: false, error: error.message || 'That request was refused' });
       }
-      console.error(error);
+      log.error({ err: error, path: req.path }, 'unhandled error (api)');
       Sentry.captureException(error);
       return res.status(500).json({ ok: false, error: 'Something went wrong on our side. Nothing was changed.' });
     }
@@ -1183,7 +1188,7 @@ app.use(function(error, req, res, next) {
       });
     }
 
-    console.error(error);
+    log.error({ err: error, path: req.path }, 'unhandled error');
     Sentry.captureException(error);
     Sentry.flush(2000).catch(() => {}).finally(function() {
         res.status(500);

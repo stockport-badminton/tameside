@@ -24,6 +24,7 @@ const svix = require('../utils/svixSignature');
 const mailer = require('../utils/mailer');
 const List = require('../utils/listAddress');
 const InboundEmail = require('../models/inboundEmail');
+const log = require('../utils/log');
 const Player = require('../models/players');
 const PlayerRequests = require('./playerRequestController');
 const RearrangementRequests = require('./rearrangementRequestController');
@@ -204,7 +205,7 @@ exports.receive = async function (req, res) {
   try {
     if (!await InboundEmail.claim(emailId)) return res.json({ ok: true, duplicate: true });
   } catch (err) {
-    console.error('[inbound] claim failed', emailId, err && err.message);
+    log.error({ err, emailId }, '[inbound] claim failed');
     Sentry.captureException(err, { tags: { step: 'inbound email claim' } });
     return res.status(500).json({ error: 'try again' });
   }
@@ -214,16 +215,20 @@ exports.receive = async function (req, res) {
     result = await handle(emailId);
     await InboundEmail.record(emailId, result);
   } catch (err) {
-    console.error('[inbound] failed', emailId, err && err.message);
+    log.error({ err, emailId }, '[inbound] failed');
     Sentry.captureException(err, { tags: { step: 'inbound email' } });
     await InboundEmail.record(emailId, { outcome: 'failed', detail: err && err.message })
-      .catch(e => console.error('[inbound] could not record the failure', e && e.message));
+      .catch(e => log.error({ err: e, emailId }, '[inbound] could not record the failure'));
     return res.status(500).json({ error: 'try again' });
   }
 
-  console.log(`[inbound] ${result.outcome} ${result.leagueAddress || '-'} from ${result.sender || '-'}`
+  // The sender's address is personal data: debug only (dropped in production). The
+  // /admin/inbound-email page records it.
+  log.info({ emailId, outcome: result.outcome, leagueAddress: result.leagueAddress || null, auth: result.auth, recipients: result.recipients },
+    `[inbound] ${result.outcome} ${result.leagueAddress || '-'}`
     + ` (${result.auth}) recipients=${result.recipients == null ? '-' : result.recipients}`);
-  await InboundEmail.purge().catch(e => console.error('[inbound] purge failed', e && e.message));
+  log.debug({ emailId, sender: result.sender || null }, '[inbound] sender');
+  await InboundEmail.purge().catch(e => log.error({ err: e }, '[inbound] purge failed'));
   res.json({ ok: true, outcome: result.outcome });
 };
 

@@ -4,6 +4,7 @@
 
 const Push = require('../../models/push');
 const send = require('./send');
+const log = require('../log');
 const { REMINDER_KINDS, reminderDate, resultNotification, reminderNotification } = require('./notifications');
 
 /**
@@ -22,7 +23,7 @@ async function notifyResult(fixtureId) {
   if (!(await Push.claimSend(key))) return { skipped: 'already sent' };
   const summary = await send.sendNotifications([notification]);
   await Push.recordSummary(key, summary);
-  console.log('[push] result', JSON.stringify({ fixtureId, ...summary }));
+  log.info({ fixtureId, ...summary }, '[push] result');
   return summary;
 }
 
@@ -49,7 +50,7 @@ async function runReminders(when, opts = {}) {
   if (!(await Push.claimSend(key))) return { ...report, skipped: `${key} already sent` };
   const summary = await send.sendNotifications(notifications);
   await Push.recordSummary(key, summary);
-  console.log('[push] reminders', JSON.stringify({ when, date, ...summary }));
+  log.info({ when, date, ...summary }, '[push] reminders');
   return { ...report, ...summary };
 }
 

@@ -12,6 +12,8 @@
 // controller calls through.
 
 const { describe, it, afterEach, mock } = require('node:test');
+const log = require('../../utils/log');
+const { messageOf } = require('../helpers/captureLog');
 const assert = require('node:assert');
 const request = require('supertest');
 const Sentry = require('@sentry/node');
@@ -46,7 +48,7 @@ function readFailsWith(err) {
 function watch() {
   const sentry = mock.method(Sentry, 'captureException', () => {});
   const logged = [];
-  mock.method(console, 'log', (...args) => { logged.push(args.join(' ')); });
+  mock.method(log, 'info', (...args) => { logged.push(messageOf(args)); });
   return { sentry, logged };
 }
 

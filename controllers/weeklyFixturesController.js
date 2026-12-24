@@ -29,6 +29,7 @@ const meta = require('../utils/metaPublisher');
 const Club = require('../models/club');
 const Fixture = require('../models/fixture');
 const { isSuperAdmin } = require('../utils/authz');
+const log = require('../utils/log');
 const { DIVISIONS } = require('./weeklyTablesController');
 
 const HASHTAGS = '#badminton #tameside #tbl #fixtures #bulutangkis';
@@ -177,8 +178,8 @@ exports.run = async function (req, res, next) {
       caption: text.instagram,
     });
 
-    for (const f of out.failed) console.error(`weekly fixtures -> ${f.target} failed:`, f.error.message);
-    if (out.posted.length) console.log('weekly fixtures posted to', out.posted.map(p => p.target).join(', '));
+    for (const f of out.failed) log.error({ err: f.error, target: f.target }, `weekly fixtures -> ${f.target} failed`);
+    if (out.posted.length) log.info({ targets: out.posted.map(p => p.target) }, `weekly fixtures posted to ${out.posted.map(p => p.target).join(', ')}`);
 
     // 207 when some targets took it and some did not. Reporting only success would make a
     // half failure indistinguishable from a whole one — and a scheduler retrying a 500 it

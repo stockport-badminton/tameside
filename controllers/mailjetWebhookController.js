@@ -31,6 +31,7 @@
 // bounced" rather than, a month later, as "no answer". See docs/login-cull.md.
 
 const AuthCull = require('../models/authCull');
+const log = require('../utils/log');
 
 const EVENTS_OF_CONCERN = new Set(['bounce', 'blocked', 'spam', 'unsub']);
 const UNDELIVERED = new Set(['bounce', 'blocked']);
@@ -71,11 +72,11 @@ async function recordCullBounce(event, type, customId) {
   const userId = String(event.Payload || event.payload || '').trim();
   if (!userId) {
     // Sent before the payload existed. Mark it by hand: AuthCull.recordBounce(userId, …).
-    console.error(`[login-cull] ${type} for ${event.email} carries no account id; not recorded`);
+    log.error({ event: type }, `[login-cull] ${type} for ${event.email} carries no account id; not recorded`);
     return;
   }
   const marked = await AuthCull.recordBounce(userId, reasonFrom(event), eventTime(event));
-  console.log(`[login-cull] warning ${type} for ${userId}: ${marked ? 'listed for review' : 'no warning on record'}`);
+  log.info({ event: type, userId, marked }, `[login-cull] warning ${type} for ${userId}: ${marked ? 'listed for review' : 'no warning on record'}`);
 }
 
 exports.receive = async function (req, res) {
@@ -95,11 +96,11 @@ exports.receive = async function (req, res) {
       + (customId ? ` (${customId})` : '')
       + ` :: ${reasonFrom(event)}`;
 
-    // console.error for the events that mean somebody has stopped receiving mail, so they
-    // stand out in the Cloud Run logs; console.log for the routine ones (open, click,
+    // log.error for the events that mean somebody has stopped receiving mail, so they
+    // stand out in the Cloud Run logs; log.info for the routine ones (open, click,
     // sent) in case grouping is ever turned on for those too.
-    if (EVENTS_OF_CONCERN.has(type)) console.error(line);
-    else console.log(line);
+    if (EVENTS_OF_CONCERN.has(type)) log.error({ event: type, customId }, line);
+    else log.info({ event: type, customId }, line);
   }
 
   try {
@@ -107,7 +108,7 @@ exports.receive = async function (req, res) {
       await recordCullBounce(event, String(event.event || 'unknown'), event.CustomID || event.custom_id || '');
     }
   } catch (err) {
-    console.error(`[login-cull] recording a bounce failed: ${err.message}`);
+    log.error({ err }, '[login-cull] recording a bounce failed');
     return res.status(500).json({ error: 'not recorded' });
   }
 

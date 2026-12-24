@@ -43,6 +43,7 @@ const { absoluteUrl, canonicalFor } = require('../utils/siteUrl');
 const { socialVideoPath } = require('../utils/socialPaths');
 const Fixture = require('../models/fixture');
 const { isSuperAdmin } = require('../utils/authz');
+const log = require('../utils/log');
 
 // How old the stored video may be and still be "this week's results".
 //
@@ -155,7 +156,7 @@ exports.run = async function (req, res, next) {
       // it did before the split — slower, and at risk of the request timeout, but a slow
       // post beats no post. Logged because a fallback every week means the generate job's
       // preparation step is quietly failing.
-      console.log('[weekly video] no prepared container, posting Instagram inline:', record.reason);
+      log.info({ reason: record.reason }, '[weekly video] no prepared container, posting Instagram inline');
     }
 
     const text = captions(req.query.week || (req.body && req.body.week));
@@ -164,8 +165,8 @@ exports.run = async function (req, res, next) {
       preparedContainerId: record.ok ? record.containerId : null,
     });
 
-    for (const f of out.failed) console.error(`weekly video -> ${f.target} failed:`, f.error.message);
-    if (out.posted.length) console.log('weekly video posted to', out.posted.map(p => p.target).join(', '));
+    for (const f of out.failed) log.error({ err: f.error, target: f.target }, `weekly video -> ${f.target} failed`);
+    if (out.posted.length) log.info({ targets: out.posted.map(p => p.target) }, `weekly video posted to ${out.posted.map(p => p.target).join(', ')}`);
 
     // 207 when some targets took it and some did not. Reporting only success would make a
     // half failure indistinguishable from a whole one.

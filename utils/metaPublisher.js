@@ -64,6 +64,8 @@
 // what it does with a partial failure, which is the behaviour that matters most here and
 // the one that cannot be exercised against the real API without publishing something.
 // Read per call rather than captured at require time, so a test can set it after loading.
+const log = require('./log');
+
 const graphOrigin = () => process.env.META_GRAPH_ORIGIN || 'https://graph.facebook.com';
 const VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
 
@@ -604,7 +606,9 @@ async function publishVideoEverywhere(targetList, { videoUrl, message, caption, 
     } catch (err) {
       failed.push({ target: t.name, error: err });
     }
-    console.log(`[timing] meta: ${t.name} ${Date.now() - started}ms ${failed.length > before ? 'failed' : 'ok'}`);
+    const ms = Date.now() - started;
+    const outcome = failed.length > before ? 'failed' : 'ok';
+    log.info({ timing: { stage: 'meta', step: t.name, ms, outcome } }, `[timing] meta: ${t.name} ${ms}ms ${outcome}`);
   }
 
   return { posted, failed, ok: failed.length === 0 };
@@ -734,7 +738,9 @@ async function publishEverywhere(targetList, { imageUrls, message, caption, stor
     } catch (err) {
       failed.push({ target: t.name, error: err });
     }
-    console.log(`[timing] meta: ${t.name} ${Date.now() - started}ms ${failed.length > before ? 'failed' : 'ok'}`);
+    const ms = Date.now() - started;
+    const outcome = failed.length > before ? 'failed' : 'ok';
+    log.info({ timing: { stage: 'meta', step: t.name, ms, outcome } }, `[timing] meta: ${t.name} ${ms}ms ${outcome}`);
   }
 
   return { posted, failed, ok: failed.length === 0 };

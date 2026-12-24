@@ -34,6 +34,7 @@ const { leagueTableImagePath } = require('../utils/socialPaths');
 const meta = require('../utils/metaPublisher');
 const Club = require('../models/club');
 const { isSuperAdmin } = require('../utils/authz');
+const log = require('../utils/log');
 
 // The order the tables read in the post: top division first. Two here; the Stockport league
 // has four. Matched to the division NAME by the image route.
@@ -124,8 +125,8 @@ exports.run = async function (req, res, next) {
       caption: text.instagram,
     });
 
-    for (const f of out.failed) console.error(`weekly tables -> ${f.target} failed:`, f.error.message);
-    if (out.posted.length) console.log('weekly tables posted to', out.posted.map(p => p.target).join(', '));
+    for (const f of out.failed) log.error({ err: f.error, target: f.target }, `weekly tables -> ${f.target} failed`);
+    if (out.posted.length) log.info({ targets: out.posted.map(p => p.target) }, `weekly tables posted to ${out.posted.map(p => p.target).join(', ')}`);
 
     // 207 when some targets took it and some did not. Reporting only success would make a
     // half failure indistinguishable from a whole one — and a scheduler retrying a 500 it

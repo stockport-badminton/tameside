@@ -17,6 +17,7 @@ const crypto = require('crypto');
 const Auth = require('../models/auth');
 const Player = require('../models/players');
 const AuthCull = require('../models/authCull');
+const log = require('../utils/log');
 const authz = require('../utils/authz');
 const mailer = require('../utils/mailer');
 const { absoluteUrl } = require('../utils/siteUrl');
@@ -92,7 +93,7 @@ exports.runCull = async function ({ now = Date.now() } = {}) {
       await warn(entry, now);
       warned.push({ name: playerName(entry.player) || '(not linked)', email: entry.user.email });
     } catch (err) {
-      console.error(`[login-cull] warning ${entry.user.user_id} failed: ${err.message}`);
+      log.error({ err, userId: entry.user.user_id }, `[login-cull] warning ${entry.user.user_id} failed`);
       failed.push(entry.user.user_id);
     }
   }
@@ -156,7 +157,7 @@ exports.keepGet = async function (req, res, next) {
 exports.keepPost = async function (req, res, next) {
   try {
     const row = await AuthCull.keepByToken(tokenParam(req));
-    if (row) console.log(`[login-cull] kept by link: ${row.user_id}`);
+    if (row) log.info({ userId: row.user_id }, `[login-cull] kept by link: ${row.user_id}`);
     renderKeep(res, row ? 200 : 404, row ? 'kept' : 'invalid');
   } catch (err) { next(err); }
 };
@@ -197,10 +198,10 @@ exports.deleteDue = async function (req, res, next) {
         await Auth.deleteUser(e.user.user_id, { apiKey });
         await Player.unlinkAuthAccount(e.user.user_id, e.user.email);
         await AuthCull.remove(e.user.user_id);
-        console.log(`[login-cull] deleted ${e.user.user_id}`);
+        log.info({ userId: e.user.user_id }, `[login-cull] deleted ${e.user.user_id}`);
         deleted++;
       } catch (err) {
-        console.error(`[login-cull] delete ${e.user.user_id} failed: ${err.message}`);
+        log.error({ err, userId: e.user.user_id }, `[login-cull] delete ${e.user.user_id} failed`);
         return back(res, `Deleted ${deleted}; stopped at ${e.user.email || e.user.user_id}: ${err.message}`);
       }
     }

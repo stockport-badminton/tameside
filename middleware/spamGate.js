@@ -1,6 +1,7 @@
 const Spam = require('../models/spamControls');
 const { honeypotTripped, timingProblem, HONEYPOT_FIELD } = require('../utils/spamChecks');
 const { clientIp, forwardedChain } = require('../utils/clientIp');
+const log = require('../utils/log');
 
 // Runs the cheap checks on a public form post, logs the outcome, and answers a bland
 // success to anything it rejects.
@@ -54,7 +55,7 @@ function spamGate(options = {}) {
     }
 
     Spam.logSubmission({ ...base, verdict: 'rejected', reason });
-    console.log(`spamGate rejected ${endpoint} from ${ip}: ${reason}`);
+    log.info({ endpoint, ip, reason }, `spamGate rejected ${endpoint} from ${ip}: ${reason}`);
     return respondBland(req, res);
   };
 }

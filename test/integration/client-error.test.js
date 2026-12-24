@@ -10,17 +10,17 @@ const request = require('supertest');
 const { app } = require('../helpers/app');
 const collector = require('../../controllers/clientErrorController');
 
-let lines;
-let realWarn;
+const { captureLog } = require('../helpers/captureLog');
+
+let cap;
+const lines = () => cap.lines('warn');
 beforeEach(() => {
-  lines = [];
-  realWarn = console.warn;
-  console.warn = (s) => { lines.push(s); };
+  cap = captureLog(['warn']);
   collector._resetBudgetForTesting();
 });
-afterEach(() => { console.warn = realWarn; });
+afterEach(() => { cap.restore(); });
 
-const logged = () => lines.map((l) => JSON.parse(l)).filter((l) => l.clientError);
+const logged = () => lines().map((l) => JSON.parse(l)).filter((l) => l.clientError);
 
 // sendBeacon posts a string, which the browser labels text/plain.
 const beacon = (body) => request(app).post('/client-error')
@@ -74,7 +74,7 @@ describe('POST /client-error', () => {
       stack: 'Error\n    at g (https://tameside-badminton.co.uk/populated-scorecard-beta/9?x=SECRET4:801:17)\n'
         + '    h@https://tameside-badminton.co.uk/populated-scorecard-beta/9?x=SECRET5:9:2',
     });
-    assert.doesNotMatch(lines.join(' '), /SECRET/);
+    assert.doesNotMatch(lines().join(' '), /SECRET/);
     const e = logged()[0].clientError;
     assert.strictEqual(e.page, '/populated-scorecard-beta/9');
     assert.strictEqual(e.source, 'https://tameside-badminton.co.uk/populated-scorecard-beta/9');
@@ -89,8 +89,8 @@ describe('POST /client-error', () => {
       message: 'real\n\rclient-error: forged ' + 'x'.repeat(5000),
       stack: Array.from({ length: 100 }, (_, i) => 'at frame' + i).join('\n'),
     });
-    assert.strictEqual(lines.length, 1);
-    assert.doesNotMatch(lines[0], /[\n\r]/);
+    assert.strictEqual(lines().length, 1);
+    assert.doesNotMatch(lines()[0], /[\n\r]/);
     const e = logged()[0].clientError;
     assert.ok(e.message.length <= 500);
     assert.strictEqual(e.stack.length, 20);
@@ -125,7 +125,7 @@ describe('the log budget', () => {
     for (let i = 0; i < max + 25; i++) if (collector.withinBudget(t0 + i)) allowed++;
     assert.strictEqual(allowed, max);
     assert.ok(collector.withinBudget(t0 + 60_000), 'a new minute starts afresh');
-    const summary = lines.map((l) => JSON.parse(l)).find((l) => /dropped/.test(l.message));
+    const summary = lines().map((l) => JSON.parse(l)).find((l) => /dropped/.test(l.message));
     assert.match(summary.message, /^client-error: 25 report\(s\) dropped over budget$/);
   });
 });

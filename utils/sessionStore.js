@@ -37,6 +37,7 @@
 
 const { Store } = require('express-session');
 const { sql, withRetry } = require('./db_connect');
+const log = require('./log');
 
 // Used when the cookie is a browser-session cookie (no maxAge), which is how this app
 // configures it: `sess.cookie` sets httpOnly/sameSite/secure but no expiry, so
@@ -119,9 +120,9 @@ class PostgresSessionStore extends Store {
 async function prune() {
   try {
     const rows = await sql`delete from "session" where expire <= now() returning sid`;
-    if (rows.length) console.log('[session] pruned', rows.length, 'expired sessions');
+    if (rows.length) log.info({ pruned: rows.length }, `[session] pruned ${rows.length} expired sessions`);
   } catch (err) {
-    console.warn('[session] prune failed:', err.message);
+    log.warn({ err }, '[session] prune failed');
   }
 }
 

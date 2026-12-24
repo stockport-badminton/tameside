@@ -11,6 +11,8 @@
 
 // The report is written by the visitor's browser, about a URL an attacker may have
 // chosen, and ends up in a log. A control character in it could forge a log line.
+const log = require('../utils/log');
+
 function logSafe(value) {
   if (typeof value !== 'string') return '-';
   return value.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300);
@@ -64,13 +66,9 @@ function receive(req, res) {
         source: logSafe(r.source),
         disposition: logSafe(r.disposition),
       };
-      // A single-line JSON object on stdout becomes a structured jsonPayload in Cloud
-      // Logging. console.warn, not console.error: nothing here is a server fault.
-      console.warn(JSON.stringify({
-        severity: 'WARNING',
-        message: `csp-report: ${csp.directive} ${csp.blocked}`,
-        csp,
-      }));
+      // utils/log.js writes it as one JSON line, which Cloud Logging files as jsonPayload.
+      // A warning, not an error: nothing here is a server fault.
+      log.warn({ csp }, `csp-report: ${csp.directive} ${csp.blocked}`);
     });
 }
 

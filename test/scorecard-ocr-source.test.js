@@ -2,6 +2,8 @@
 // S3. Vision itself is stubbed — nothing here reaches AWS or Google.
 
 const { test, afterEach, mock } = require('node:test');
+const log = require('../utils/log');
+const { messageOf } = require('./helpers/captureLog');
 const assert = require('node:assert');
 const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 
@@ -36,7 +38,7 @@ function fakeS3(objects) {
 
 function quietLog() {
   const logged = [];
-  mock.method(console, 'log', (...a) => { logged.push(a.join(' ')); });
+  for (const level of ['info', 'warn', 'error']) mock.method(log, level, (...a) => { logged.push(messageOf(a)); });
   return logged;
 }
 

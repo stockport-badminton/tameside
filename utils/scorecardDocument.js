@@ -25,6 +25,7 @@ const { s3Client } = require('./s3');
 const { extractEmbeddedImage, isRefusedArchive } = require('./documentImage');
 // The module, so a test can stub the conversion.
 const heicImage = require('./heicImage');
+const log = require('./log');
 
 const BUCKET = process.env.S3_BUCKET_NAME;
 
@@ -113,7 +114,7 @@ async function previewDataUrl(buffer) {
       .jpeg({ quality: 70 }).toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   } catch (err) {
-    console.log('[scorecard-document] no preview:', err.message);
+    log.warn({ err }, '[scorecard-document] no preview');
     return null;
   }
 }

@@ -19,6 +19,7 @@ const Auth = require('../models/auth');
 const Player = require('../models/players');
 const Club = require('../models/club');
 const authz = require('../utils/authz');
+const log = require('../utils/log');
 const { classifyLeague } = require('../utils/authMigration');
 const { matchName } = require('../utils/nameMatch');
 const authCull = require('./authCullController');
@@ -169,7 +170,7 @@ exports.list = async function(req, res, next) {
     try {
       cull = await authCull.buildCull();
     } catch (err) {
-      console.error(`[login-cull] could not build the review list: ${err.message}`);
+      log.error({ err }, '[login-cull] could not build the review list');
       cullError = err.message;
     }
     res.render('admin/link-auth-accounts', {

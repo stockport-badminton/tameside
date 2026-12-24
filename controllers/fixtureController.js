@@ -40,6 +40,7 @@ const { shortDate, isoDay } = require('../utils/ukDate');
 const { resultImagePath } = require('../utils/socialPaths');
 // One mailer for every league email; templates compile from emails/*.mjml.
 const mailer = require('../utils/mailer');
+const log = require('../utils/log');
 
 // Test-only seam: exposes the same client instance the module sends through, so tests can
 // stub `.post` (mock.method) instead of hitting the real Mailjet API. It MUST be the very
@@ -89,13 +90,13 @@ async function describeFixtureFromBody(body) {
     if (homeRows && homeRows[0] && homeRows[0].name) described.homeTeamName = homeRows[0].name;
     if (awayRows && awayRows[0] && awayRows[0].name) described.awayTeamName = awayRows[0].name;
   } catch (err) {
-    console.warn('[email] team name lookup failed:', err.message);
+    log.warn({ err }, '[email] team name lookup failed');
   }
   try {
     const rows = await getDivisionByIdP(body.division);
     if (rows && rows[0] && rows[0].name) described.divisionName = rows[0].name;
   } catch (err) {
-    console.warn('[email] division name lookup failed:', err.message);
+    log.warn({ err }, '[email] division name lookup failed');
   }
   if (body.date) {
     const when = new Date(body.date);
@@ -308,25 +309,25 @@ exports.validateScorecard = [
 exports.fixture_get_summary = function(req, res,next) {
   Fixture.getOutstandingScorecards(function(err,scorecards){
     if (err){
-      console.log(err);
+      log.error({ err }, 'homepage: outstanding scorecards lookup failed');
       next(err);
     }
     else {
   Fixture.getRecent(function(err,recentResults){
     if (err){
-      console.log(err);
+      log.error({ err }, 'homepage: recent results lookup failed');
       next(err);
     }
     else{
       Fixture.getupComing(function(err,upcomingFixtures){
         if (err){
-          console.log(err);
+          log.error({ err }, 'homepage: upcoming fixtures lookup failed');
           next(err);
         }
         else{
           HomepageContent.getActive(function(err,announcements){
             if (err){
-              console.log(err);
+              log.error({ err }, 'homepage: announcements lookup failed');
               next(err);
               return;
             }
@@ -374,7 +375,6 @@ exports.fixture_detail_byDivision = function (req, res, next) {
   let divisionString = "";
   let searchObj = {};
   if (req.params.division !== undefined) {
-    console.log(req.params);
     divisionString = req.params.division.replace("-", " ");
     Division.getIdByURLParam(req.params.division, function (err, row) {
       if (row.length < 1) {
@@ -769,7 +769,6 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
   // console.log(errors.array());
   if (!errors.isEmpty()) {
     let data = req.body;
-    console.log(data);
     // A malformed/direct POST can omit these entirely; the DB helpers below
     // interpolate them straight into queries and postgres.js throws on
     // `undefined` params. 0 is this codebase's existing "nothing selected"
@@ -1034,7 +1033,7 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
     }
     Fixture.createScorecard(scorecardObj, function (err, rows) {
       if (err) {
-        console.log(err);
+        log.error({ err }, '[scorecard] createScorecard failed');
         // `return`, because the send below sits outside this else (closed off by a stray
         // `};` further down) and used to run anyway on the error path — a second response
         // on a request that had already failed.
@@ -1092,7 +1091,7 @@ exports.fixture_populate_scorecard_errors = function (req, res, next) {
           // duplicate draft. Now the captain sees the thank-you page with an honest note,
           // and the failure goes to the logs and Sentry for the results secretary instead.
           .then(() => true, (error) => {
-            console.log('[scorecard] saved draft ' + rows[0].id + ' but the notification failed: ' + error);
+            log.error({ err: error, scorecardId: rows[0].id }, '[scorecard] saved draft ' + rows[0].id + ' but the notification failed');
             Sentry.captureException(error);
             return false;
           })
@@ -1132,7 +1131,7 @@ function photoPanelFor(row) {
 exports.fixture_populate_scorecard_fromId = function (req, res, next) {
   Fixture.getScorecardById(req.params.id, (err, rows) => {
     if (err) {
-      console.log(err);
+      log.error({ err }, 'getScorecardById failed');
       next(err);
     } else if (!rows || !rows.length) {
       // An id with no draft used to read rows[0].division off undefined and 500.
@@ -1462,12 +1461,12 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
           prevScores[req.body.awayMan4] = await Player.getPrevRating(req.body.awayMan4,req.body.date)
           prevScores[req.body.awayLady1] = await Player.getPrevRating(req.body.awayLady1,req.body.date)
           prevScores[req.body.awayLady2] = await Player.getPrevRating(req.body.awayLady2,req.body.date)
-          console.log(`prevScores: ${JSON.stringify(prevScores)}`)
+          log.debug({ prevScores }, 'prevScores')
           // console.log(fixtureObject);
           // TODO - fix this so that it doesn't break the website when no fixture matches the query
           Fixture.updateById(fixtureObject,FixtureIdResult[0].id,async function(err,fixResult){
             if (err) {
-              console.log("updateById err")
+              log.error({ err }, 'updateById err')
               // console.log(res)
               res.send(err)
             }
@@ -1681,10 +1680,9 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                   }
                 }
               }
-              console.log(gameObject)
               Game.createBatch(gameObject,function(err,gameResult){
                 if (err){
-                  console.log(`createBatch err: ${err}`)
+                  log.error({ err }, 'createBatch err')
                   // console.log(res)
                   res.send(err)
                 }
@@ -1708,11 +1706,11 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                     .map(([id]) => parseInt(id, 10));
                   eloChain.rerateFrom(FixtureIdResult[0].id)
                     .catch(chainErr => {
-                      console.error(`[elo-chain] fixture ${FixtureIdResult[0].id} failed: ${chainErr.message}`);
+                      log.error({ err: chainErr, fixtureId: FixtureIdResult[0].id }, `[elo-chain] fixture ${FixtureIdResult[0].id} failed`);
                       Sentry.captureException(chainErr, { tags: { step: 'elo chain' } });
                     })
                     .then(() => Player.refreshRatings(ratedIds))
-                    .catch(rateErr => console.error(`elo rating refresh err: ${rateErr.message}`));
+                    .catch(rateErr => log.error({ err: rateErr }, 'elo rating refresh err'));
                   Fixture.getFixtureDetailsById(FixtureIdResult[0].id,function(err,getFixtureDetailsResult){
                     if(err) res.send(err)
                     const zapObject = {
@@ -1737,7 +1735,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                       // corrected result notifies nobody a second time. Never rejects, so it
                       // can never fail the publish; null tells the page it went wrong.
                       const pushed = push.notifyResult(FixtureIdResult[0].id).catch(pushErr => {
-                        console.error(`[push] result for fixture ${FixtureIdResult[0].id} failed: ${pushErr.message}`);
+                        log.error({ err: pushErr, fixtureId: FixtureIdResult[0].id }, `[push] result for fixture ${FixtureIdResult[0].id} failed`);
                         Sentry.captureException(pushErr, { tags: { step: 'push result' } });
                         return null;
                       });
@@ -1815,7 +1813,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
                                     })
                                   })
                                   .catch(error => {
-                                    console.log(error.toString());
+                                    log.error({ err: error }, 'result published but the email failed');
                                     res.send("Sorry something went wrong sending your email - try sending it manually" + error);
                                   })
                               })
@@ -1839,7 +1837,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
     Fixture.rearrangeByTeamNames(req.body,function(err,result){
       if(err){
         next(err);
-         console.log(err);
+         log.error({ err }, 'rearrangeByTeamNames failed');
       }
       else{
  // console.log(result)
@@ -1915,7 +1913,7 @@ exports.fixture_populate_scorecard_fromUrl = function(req,res,next){
 async function eventExtras(f) {
   const settle = async (what, work) => {
     try { return await work(); } catch (err) {
-      console.log(`[event] ${what} unavailable`, JSON.stringify({ fixtureId: f.id, err: err.message }));
+      log.warn({ err, fixtureId: f.id }, `[event] ${what} unavailable`);
       return null;
     }
   };
@@ -2121,7 +2119,7 @@ exports.add_scorecard_photo = async function (req, res, next) {
     // The original send had no .catch at all, so a Mailjet failure here was an
     // unhandled rejection and the request never got a response.
     .catch((sendErr) => {
-      console.error('[email] scorecard-photo-added failed:', sendErr.message);
+      log.error({ err: sendErr }, '[email] scorecard-photo-added failed');
       next(sendErr);
     });
 };

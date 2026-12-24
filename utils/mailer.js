@@ -30,6 +30,7 @@
 const path = require('path');
 const ejs = require('ejs');
 const mailjet = require('node-mailjet').apiConnect(process.env.MAILJET_KEY, process.env.MAILJET_SECRET);
+const log = require('./log');
 
 const TEMPLATE_DIR = path.join(__dirname, '..', 'views', 'emails');
 
@@ -160,7 +161,8 @@ async function send({ template, data, subject, text, to, bcc, replyTo, customId,
     outcome = 'failed';
     throw err;
   } finally {
-    console.log(`[timing] mail: ${template} ${Date.now() - started}ms ${outcome}`);
+    const ms = Date.now() - started;
+    log.info({ timing: { stage: 'mail', step: template, ms, outcome } }, `[timing] mail: ${template} ${ms}ms ${outcome}`);
   }
 }
 
@@ -242,7 +244,8 @@ async function forward({ fromName, subject, html, text, to, bcc, replyTo, header
     outcome = 'failed';
     throw err;
   } finally {
-    console.log(`[timing] mail: forward x${messages.length} ${Date.now() - started}ms ${outcome}`);
+    const ms = Date.now() - started;
+    log.info({ timing: { stage: 'mail', step: `forward x${messages.length}`, ms, outcome } }, `[timing] mail: forward x${messages.length} ${ms}ms ${outcome}`);
   }
 }
 

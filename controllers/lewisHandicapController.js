@@ -26,6 +26,7 @@ const LewisHandicap = require('../models/lewisHandicap')
 const TeamStrength = require('../models/teamStrength')
 const handicapModel = require('../utils/lewisHandicap')
 const authz = require('../utils/authz')
+const log = require('../utils/log')
 
 const ROUND_LABELS = { 1: 'Preliminary Round', 2: 'Round 1', 3: 'Quarter-Final' }
 const roundLabel = r => ROUND_LABELS[r] || 'Lewis Shield'
@@ -58,7 +59,7 @@ async function latestPayload() {
     const run = await TeamStrength.latest()
     return run ? { ranAt: run.ran_at, payload: run.payload } : null
   } catch (err) {
-    console.log('[lewis-handicap] no team-strength run:', err.message)
+    log.info({ err }, '[lewis-handicap] no team-strength run')
     return null
   }
 }

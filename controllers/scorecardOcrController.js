@@ -7,6 +7,7 @@
 require('dotenv').config();
 const { GetObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
 const Sentry = require('@sentry/node');
+const log = require('../utils/log');
 
 // Held as a MODULE, and called as `ocrSource.getVisionForKey(...)`, not destructured
 // (and it holds utils/scorecardVision the same way). Destructuring captures the function
@@ -152,7 +153,7 @@ async function analyseVision(vision, names, overrides) {
         .filter((f) => f.home && f.away);
       pair = matchFixturePair(extraction.meta.homeTeam, extraction.meta.awayTeam, candidates, allTeams);
     } catch (e) {
-      console.log(`[ocr] fixture candidates unavailable: ${e.message}`);
+      log.warn({ err: e }, '[ocr] fixture candidates unavailable');
     }
   }
   const [homeRes, awayRes] = pair
@@ -302,7 +303,7 @@ const READ_FAILED = 'Something went wrong reading the card';
 // left no trace at all: it answered 422 and logged nothing. `kind` names the check that
 // fired; the ok lines are the denominator for a success rate.
 function logRead(outcome, fields) {
-  console.log(`[ocr] read ${outcome} ${JSON.stringify(fields)}`);
+  log.info({ ocr: Object.assign({ outcome }, fields) }, `[ocr] read ${outcome} ${JSON.stringify(fields)}`);
 }
 
 function respondToFailure(res, err, fields) {
@@ -433,7 +434,7 @@ exports.convert_document = async function (req, res) {
     res.json({ ok: true, converted: true, url: stored.url, key: stored.key, preview: stored.preview || null });
   } catch (err) {
     if (err.status === 413) return res.status(413).json({ ok: false, error: err.message });
-    console.log('[scorecard-document] conversion failed:', err.message);
+    log.warn({ err }, '[scorecard-document] conversion failed');
     res.status(502).json({
       ok: false,
       error: 'The file was uploaded but the photo could not be pulled out of it. '

@@ -3,6 +3,7 @@ const { isReserve } = require('../utils/rosterRank');
 const path = require('path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const Player = require('../models/players');
+const log = require('../utils/log');
 
 // The fillable AcroForm template (static/docs/Team Registration.pdf). Its
 // header/intro/branding are baked in; we only populate the form fields.
@@ -46,7 +47,7 @@ function setField(form, name, value) {
     form.getTextField(name).setText(pdfSafe(form, value || ''));
   } catch (e) {
     // Field absent from this template revision — skip rather than 500.
-    console.warn(`Team registration form: no field "${name}"`);
+    log.warn({ field: name }, `Team registration form: no field "${name}"`);
   }
 }
 
@@ -271,7 +272,7 @@ exports.teamRegistrationFormPrefilled = async function(req, res, next) {
       nominatedOverflow.push(...nominatedOverflowRows(letter, teamLadies[letter], teamMen[letter], limit));
     });
     if (nominatedOverflow.length) {
-      console.warn(`Team registration form: nominated overflow for club "${club}" (+${nominatedOverflow.length})`);
+      log.warn({ club, overflow: nominatedOverflow.length }, `Team registration form: nominated overflow for club "${club}" (+${nominatedOverflow.length})`);
       render.pageBreak(); // start on a fresh page, after the reserves table
       render.section('Team Registration (continued)', NOM_COLS, nominatedOverflow);
     }

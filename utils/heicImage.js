@@ -16,6 +16,7 @@
 
 const sharp = require('sharp');
 const decodeHeic = require('heic-decode');
+const log = require('./log');
 
 // ISO BMFF: bytes 4-7 are 'ftyp', 8-11 the major brand.
 const HEIF_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1']);
@@ -42,7 +43,7 @@ async function toJpeg(buffer) {
     }
     return { buffer: jpeg, extension: 'jpg', contentType: 'image/jpeg' };
   } catch (err) {
-    console.log(`[heic] could not convert: ${err.message}`);
+    log.warn({ err }, '[heic] could not convert');
     return null;
   }
 }
