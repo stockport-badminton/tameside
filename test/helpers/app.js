@@ -61,6 +61,7 @@ const MODELS = {
   AuthCull: require('../../models/authCull'),
   InboundEmail: require('../../models/inboundEmail'),
   LewisHandicap: require('../../models/lewisHandicap'),
+  LewisReminder: require('../../models/lewisReminder'),
   TeamStrength: require('../../models/teamStrength'),
   Push: require('../../models/push'),
 };

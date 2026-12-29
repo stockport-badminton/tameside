@@ -13,7 +13,10 @@ const seasonModel = require('../../models/season');
 
 // The result-post queue rides on this email (models/socialResultPost.js). Empty unless a
 // test says otherwise, so nothing here reaches the database.
-beforeEach(() => setModel('SocialResultPost', 'needingAttention', async () => []));
+beforeEach(() => {
+  setModel('SocialResultPost', 'needingAttention', async () => []);
+  setModel('LewisHandicap', 'unsetSoon', async () => []);
+});
 afterEach(() => { clearModels(); mock.restoreAll(); });
 
 function withEnv(vars, fn) {
@@ -72,7 +75,7 @@ describe('GET /tasks/missing-scorecards', () => {
       setModel('Fixture', 'getCardsDueToday', async (days) => { askedFor = days; return [ROW]; });
       const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
       assert.strictEqual(res.status, 200);
-      assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null });
+      assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null, handicaps: 0 });
       assert.strictEqual(askedFor, 6);
       assert.strictEqual(sent.length, 1);
       assert.deepStrictEqual(sent[0].To, [{ Email: mailer.RESULTS_MAILBOX }]);
@@ -107,7 +110,7 @@ describe('GET /tasks/missing-scorecards', () => {
         problem: 'Meta refused the Instagram publish: nope' },
     ]);
     const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
-    assert.deepStrictEqual(res.body, { sent: true, fixtures: 0, socialPosts: 1, rollover: null });
+    assert.deepStrictEqual(res.body, { sent: true, fixtures: 0, socialPosts: 1, rollover: null, handicaps: 0 });
     assert.strictEqual(sent[0].Subject, '1 result post to check');
     assert.match(sent[0].TextPart, /Hyde A v Shell A \(instagram\): Meta refused/);
     assert.match(sent[0].HTMLPart, /1 result post to check/);
@@ -142,7 +145,32 @@ describe('GET /tasks/missing-scorecards', () => {
     setModel('Fixture', 'getCardsDueToday', async () => [ROW]);
     setModel('SocialResultPost', 'needingAttention', async () => { throw new Error('relation does not exist'); });
     const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
-    assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null });
+    assert.deepStrictEqual(res.body, { sent: true, fixtures: 1, socialPosts: 0, rollover: null, handicaps: 0 });
+    assert.strictEqual(sent[0].Subject, '1 missing scorecard');
+  }));
+
+  it('warns of a Lewis tie with no handicap in the next few days, and sends for it alone', withEnv({ MISSING_SCORECARDS_TOKEN: TOKEN }, async () => {
+    const sent = captureMail();
+    setModel('Fixture', 'getCardsDueToday', async () => []);
+    let asked;
+    setModel('LewisHandicap', 'unsetSoon', async (days) => {
+      asked = days;
+      return [{ dayLabel: 'Sun 3 Jan 2027', home: { name: 'Syddal Park A' }, away: { name: 'Hyde A' } }];
+    });
+    const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
+    assert.strictEqual(asked, 3);
+    assert.strictEqual(res.body.handicaps, 1);
+    assert.strictEqual(sent[0].Subject, '1 Lewis handicap not set');
+    assert.match(sent[0].TextPart, /Sun 3 Jan 2027: Syddal Park A v Hyde A/);
+    assert.match(sent[0].HTMLPart, /\/lewis-shield\/handicaps/);
+  }));
+
+  it('a failed handicap check costs only its own section', withEnv({ MISSING_SCORECARDS_TOKEN: TOKEN }, async () => {
+    const sent = captureMail();
+    setModel('Fixture', 'getCardsDueToday', async () => [ROW]);
+    setModel('LewisHandicap', 'unsetSoon', async () => { throw new Error('boom'); });
+    const res = await request(app).get(`/tasks/missing-scorecards?t=${TOKEN}`);
+    assert.strictEqual(res.body.handicaps, 0);
     assert.strictEqual(sent[0].Subject, '1 missing scorecard');
   }));
 });

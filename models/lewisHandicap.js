@@ -77,6 +77,20 @@ exports.forOfficer = async function (playerId) {
   return rows.map(shape)
 }
 
+/**
+ * Unplayed ties from today (UK) to `days` ahead with no handicap set, for the daily
+ * missing-scorecards email: a tie with none shows its captains "No handicap has been set"
+ * at 21:30. Includes possible ties the draw hasn't settled; those need one too if they go ahead.
+ */
+exports.unsetSoon = async function (days) {
+  const rows = await ties(sql`
+    AND lh.fixture IS NULL
+    AND f.status IN ('outstanding', 'rearranging')
+    AND f.date::date BETWEEN (now() AT TIME ZONE 'Europe/London')::date
+                         AND (now() AT TIME ZONE 'Europe/London')::date + ${days}::int`)
+  return rows.map(shape)
+}
+
 /** The Lewis secretary's player id, or null when none is set. */
 exports.secretaryId = async function () {
   const [row] = await sql`SELECT value FROM site_setting WHERE key = ${SECRETARY_KEY}`

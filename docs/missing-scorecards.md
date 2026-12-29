@@ -52,3 +52,10 @@ gcloud scheduler jobs create http missing-scorecards \
 |---|---|
 | `MISSING_SCORECARDS_TOKEN` | The shared secret. **Unset means the route 404s**, i.e. inert. |
 | `MISSING_SCORECARDS_TO` | Comma-separated recipients. Defaults to the results mailbox. |
+
+## Lewis handicaps not set
+
+The same email lists Lewis Shield ties from today to three days ahead with no handicap set
+(`HANDICAP_DAYS_AHEAD`), because without one both captains see "No handicap has been set" at
+21:30 on the night. That section alone is enough for the email to be sent. It goes to the
+same recipients as the rest of the email, which doesn't include the Lewis secretary.

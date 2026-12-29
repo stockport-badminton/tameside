@@ -1228,6 +1228,20 @@ row has no date).
   round so a corrected result puts them back. Unplayed fixtures only.
   `migrations/lewis-unflagged.sql` first; `node tools/rehearse-lewis-flags.js [drawPos]`
   rehearses it against production and rolls back.
+- **Captains get a reminder email a week before and on the morning** (Dec 2026,
+  `controllers/lewisReminderController.js`, `emails/lewis-reminder.mjml`): how the cup works,
+  the handicap link, where the winner goes next. `GET /tasks/lewis-reminders?t=` daily
+  (`LEWIS_REMINDER_TOKEN`); setup in `docs/lewis-reminders.md`. **Only a tie the draw has
+  decided is mailed** (one fixture, both teams known): before a prelim is played both of the
+  next round's possible fixtures are flagged, and one pair of captains would be told wrongly.
+  To: both captains (a club's secretaries if its captain has no address); Bcc the results
+  mailbox and the `lewis_secretary` player's **contact address**, which Jonny Butler's row
+  did not have in Dec 2026 (the run says `secretaryCopied: false`). Claimed in
+  `lewis_reminder_send` before sending (`migrations/lewis-reminder.sql` first).
+  `test/lewis-reminder.test.js`.
+- **The daily missing-scorecards email lists ties in the next 3 days with no handicap**
+  (`LewisHandicap.unsetSoon`), with a "Set handicaps" link. It goes to the results mailbox,
+  not to the Lewis secretary.
 - Not done: semi-final and final ties have no fixture rows (the generator writes R1, R2 and
   QF only), so they can't get a handicap until they do; `/admin/lewis` doesn't show it.
 
@@ -2357,6 +2371,8 @@ PUSH_CRON_TOKEN    # Shared secret for the match reminders (POST /admin/push/rem
 CSP_ENFORCE        # 'true' enforces the CSP resource allowlist; unset it is report-only.
                    # Read the checklist in utils/securityHeaders.js before setting it.
 CSP_REPORT_URI     # Where CSP violations go. Unset: /csp-report. '' : no reporting.
+LEWIS_REMINDER_TOKEN  # Shared secret for the Lewis Shield reminder emails
+                   # (/tasks/lewis-reminders?t=...). Unset means the route 404s.
 SOCIAL_WEEKLY_VIDEO_TOKEN     # Shared secret for BOTH weekly-video routes (generate and
                    # post). Unset means that post is inert. One token per post rather than
                    # a shared one, so a post can be turned off on its own.

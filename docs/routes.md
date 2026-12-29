@@ -21,180 +21,181 @@ that is its first middleware. See `middleware/access.js` for what each level mea
 | 10 | POST | `/webhooks/resend` | token:RESEND_WEBHOOK_SECRET |
 | 11 | GET | `/tasks/registration-digest` | token:REGISTRATION_DIGEST_TOKEN |
 | 12 | GET | `/tasks/missing-scorecards` | cron:MISSING_SCORECARDS_TOKEN |
-| 13 | GET | `/tasks/login-cull` | cron:LOGIN_CULL_TOKEN |
-| 14 | GET | `/keep-login/:token` | token:keep-login link |
-| 15 | POST | `/keep-login/:token` | token:keep-login link |
-| 16 | GET | `/sign-s3` | member |
-| 17 | POST | `/new-users-v2` | public |
-| 18 | GET | `/approve-user/:userId` | superadmin |
-| 19 | POST | `/approve-user/:userId` | superadmin |
-| 20 | GET | `/resultImage/:homeTeam/:awayTeam/:homeScore/:awayScore/:division` | public |
-| 21 | GET | `/resultImage/:homeTeam/:awayTeam/:homeScore/:awayScore/:division/story.jpg` | public |
-| 22 | GET | `/league-table-image/:division` | public |
-| 23 | GET | `/fixtures-image/:division` | public |
-| 24 | GET | `/social-video/:aspect` | public |
-| 25 | GET | `/` | public |
-| 26 | GET | `/contact-us` | public |
-| 27 | POST | `/contact-us` | public |
-| 28 | GET | `/info/clubs` | public |
-| 29 | GET | `/clubs/:slug` | public |
-| 30 | GET | `/rules` | public |
-| 31 | GET | `/history` | public |
-| 32 | GET | `/privacy-policy` | public |
-| 33 | GET | `/event/:id(\d+)/:date-:homeTeam-:awayTeam` | public |
-| 34 | POST | `/fixture/rearrangement` | superadmin |
-| 35 | GET | `/fixture-players` | member, then own club, or superadmin |
-| 36 | GET | `/fixture-players/*` | member, then own club, or superadmin |
-| 37 | POST | `/fixture/reminder` | superadmin |
-| 38 | GET | `/fixtures` | public |
-| 39 | GET | `/fixtures/*` | public |
-| 40 | GET | `/results/*` | public |
-| 41 | GET | `/calendars/*` | public |
-| 42 | GET | `/results-grid/*` | public |
-| 43 | GET | `/tables/All` | public |
-| 44 | GET | `/tables/All/:season` | public |
-| 45 | GET | `/tables/:division` | public |
-| 46 | GET | `/tables/:division/:season` | public |
-| 47 | GET | `/teams` | public |
-| 48 | GET | `/clubs` | public |
-| 49 | POST | `/teams` | public |
-| 50 | GET | `/eligiblePlayers/:id(\d+)/:gender` | member (api) |
-| 51 | GET | `/elo-chart` | member, then own club, or superadmin |
-| 52 | GET | `/api/player-elo` | member (api) |
-| 53 | GET | `/api/players/search` | member (api) |
-| 54 | GET | `/api/seasons` | public |
-| 55 | GET | `/players/eloBackfillAdmin` | superadmin |
-| 56 | GET | `/players/eloBackfillAll` | superadmin |
-| 57 | GET | `/players/eloFullRecalc` | superadmin |
-| 58 | GET | `/dev/elo-audit` | devOnly |
-| 59 | GET | `/dev/elo-raw/:playerId(\d+)` | devOnly |
-| 60 | GET | `/player/:id(\d+)/update` | member, then own club's player, or superadmin |
-| 61 | GET | `/playerStats/:id(\d+)/:fullName` | member, then own club's player, or superadmin |
-| 62 | GET | `/lewis-shield` | public |
-| 63 | GET | `/lewis-shield/handicap` | member, then own ties; shown from 21:30 on the night |
-| 64 | GET | `/lewis-shield/handicaps` | member, then Lewis secretary or superadmin |
-| 65 | POST | `/lewis-shield/handicaps/:id(\d+)` | member, then Lewis secretary or superadmin |
-| 66 | GET | `/lewis-shield/handicaps/:id(\d+)/squads` | member, then Lewis secretary or superadmin |
-| 67 | GET | `/lewis-shield/:season` | public |
-| 68 | GET | `/populated-scorecard/:division/:home_team/:away_team/:home_man_1/:home_man_2/:home_man_3/:home_man_4/:home_lady_1/:home_lady_2/:away_man_1/:away_man_2/:away_man_3/:away_man_4/:away_lady_1/:away_lady_2/:Game1homeScore/:Game1awayScore/:Game2homeScore/:Game2awayScore/:Game3homeScore/:Game3awayScore/:Game4homeScore/:Game4awayScore/:Game5homeScore/:Game5awayScore/:Game6homeScore/:Game6awayScore/:Game7homeScore/:Game7awayScore/:Game8homeScore/:Game8awayScore/:Game9homeScore/:Game9awayScore/:Game10homeScore/:Game10awayScore/:Game11homeScore/:Game11awayScore/:Game12homeScore/:Game12awayScore/:Game13homeScore/:Game13awayScore/:Game14homeScore/:Game14awayScore/:Game15homeScore/:Game15awayScore/:Game16homeScore/:Game16awayScore/:Game17homeScore/:Game17awayScore/:Game18homeScore/:Game18awayScore` | member |
-| 69 | GET | `/scorecard/fixture/:id(\d+)` | member, then either club, or superadmin |
-| 70 | GET | `/admin/homepage-content` | superadmin |
-| 71 | GET | `/admin/homepage-content/create` | superadmin |
-| 72 | POST | `/admin/homepage-content` | superadmin |
-| 73 | GET | `/admin/homepage-content/:id` | superadmin |
-| 74 | POST | `/admin/homepage-content/:id` | superadmin |
-| 75 | POST | `/admin/homepage-content/:id/delete` | superadmin |
-| 76 | GET | `/admin/site-settings` | superadmin |
-| 77 | POST | `/admin/site-settings` | superadmin |
-| 78 | GET | `/admin/link-auth-accounts` | superadmin |
-| 79 | POST | `/admin/link-auth-accounts` | superadmin |
-| 80 | POST | `/admin/link-auth-accounts/unlink` | superadmin |
-| 81 | POST | `/admin/link-auth-accounts/record-email-links` | superadmin |
-| 82 | POST | `/admin/link-auth-accounts/keep` | superadmin |
-| 83 | POST | `/admin/link-auth-accounts/delete-due` | superadmin |
-| 84 | GET | `/admin/registration-reminders` | superadmin |
-| 85 | POST | `/admin/registration-reminders/:club(\d+)/received` | superadmin |
-| 86 | POST | `/admin/registration-reminders/:club(\d+)/chase` | superadmin |
-| 87 | GET | `/admin` | superadmin |
-| 88 | GET | `/admin/missed-three` | superadmin |
-| 89 | GET | `/admin/missed-three/:playerId(\d+)/notice` | superadmin |
-| 90 | GET | `/admin/missed-three/:playerId(\d+)/notice/email` | superadmin |
-| 91 | POST | `/admin/missed-three/:playerId(\d+)/notice` | superadmin |
-| 92 | GET | `/admin/league-run-in` | superadmin |
-| 93 | GET | `/admin/team-strength` | superadmin |
-| 94 | GET | `/admin/team-strength/compare` | superadmin |
-| 95 | POST | `/admin/team-strength/run` | cron:STRENGTH_RUN_TOKEN |
-| 96 | GET | `/api/player-strength` | superadmin (api) |
-| 97 | GET | `/admin/social/weekly-tables` | superadmin |
-| 98 | POST | `/admin/social/weekly-tables` | cron:SOCIAL_WEEKLY_TABLES_TOKEN |
-| 99 | GET | `/admin/social/weekly-fixtures` | superadmin |
-| 100 | POST | `/admin/social/weekly-fixtures` | cron:SOCIAL_WEEKLY_FIXTURES_TOKEN |
-| 101 | GET | `/api/social/generate-weekly-video` | cron:SOCIAL_WEEKLY_VIDEO_TOKEN |
-| 102 | GET | `/admin/social/weekly-video` | superadmin |
-| 103 | POST | `/admin/social/weekly-video` | cron:SOCIAL_WEEKLY_VIDEO_TOKEN |
-| 104 | POST | `/admin/social/results/meta` | cron:SOCIAL_RESULTS_META_TOKEN |
-| 105 | GET | `/notifications` | public |
-| 106 | POST | `/api/push/subscribe` | public |
-| 107 | DELETE | `/api/push/subscribe` | public |
-| 108 | POST | `/api/push/subscription` | public |
-| 109 | POST | `/admin/push/reminders` | cron:PUSH_CRON_TOKEN |
-| 110 | GET | `/admin/push` | superadmin |
-| 111 | POST | `/admin/push/test` | superadmin |
-| 112 | GET | `/admin/spam` | superadmin |
-| 113 | POST | `/admin/spam` | superadmin |
-| 114 | POST | `/admin/spam/:id/active` | superadmin |
-| 115 | GET | `/admin/inbound-email` | superadmin |
-| 116 | GET | `/admin/player-requests` | superadmin |
-| 117 | GET | `/admin/player-requests/match` | superadmin |
-| 118 | GET | `/admin/player-requests/:id` | superadmin |
-| 119 | POST | `/admin/player-requests/:id/candidates/:index` | superadmin |
-| 120 | POST | `/admin/player-requests/:id/candidates` | superadmin |
-| 121 | POST | `/admin/player-requests/:id/status` | superadmin |
-| 122 | GET | `/admin/rearrangements` | superadmin |
-| 123 | GET | `/admin/rearrangements/:id` | superadmin |
-| 124 | POST | `/admin/rearrangements/:id/apply` | superadmin |
-| 125 | POST | `/admin/rearrangements/:id/status` | superadmin |
-| 126 | GET | `/admin/clubs` | superadmin |
-| 127 | GET | `/admin/clubs/create` | superadmin |
-| 128 | POST | `/admin/clubs` | superadmin |
-| 129 | GET | `/admin/clubs/:id(\d+)` | superadmin |
-| 130 | POST | `/admin/clubs/:id(\d+)` | superadmin |
-| 131 | GET | `/admin/teams` | superadmin |
-| 132 | GET | `/admin/teams/create` | superadmin |
-| 133 | POST | `/admin/teams` | superadmin |
-| 134 | POST | `/admin/teams/:id(\d+)/move` | superadmin |
-| 135 | GET | `/admin/teams/:id(\d+)` | superadmin |
-| 136 | POST | `/admin/teams/:id(\d+)` | superadmin |
-| 137 | POST | `/admin/fixture/:id(\d+)/date` | superadmin |
-| 138 | POST | `/admin/fixture/:id(\d+)/concede` | superadmin |
-| 139 | GET | `/admin/lewis` | superadmin |
-| 140 | POST | `/admin/lewis/:drawPos(\d+)/result` | superadmin |
-| 141 | GET | `/admin/scorecard-ocr` | superadmin |
-| 142 | GET | `/admin/scorecard-ocr/review` | superadmin |
-| 143 | GET | `/admin/scorecard-ocr/image` | superadmin |
-| 144 | POST | `/scorecard-ocr/analyse` | member |
-| 145 | POST | `/scorecard-document/convert` | member |
-| 146 | GET | `/admin/distribution` | superadmin |
-| 147 | POST | `/admin/distribution/preview` | superadmin |
-| 148 | POST | `/admin/distribution/send` | superadmin |
-| 149 | POST | `/scorecard-beta` | superadmin |
-| 150 | GET | `/populated-scorecard-beta/:id(\d+)` | superadmin |
-| 151 | GET | `/login` | public |
-| 152 | GET | `/callback` | public |
-| 153 | GET | `/logout` | public |
-| 154 | GET | `/player-stats/*` | member |
-| 155 | GET | `/player-stats` | member |
-| 156 | GET | `/pair-stats/*` | member |
-| 157 | GET | `/pair-stats` | member |
-| 158 | GET | `/admin/results/*` | member |
-| 159 | GET | `/fixture-gen` | superadmin |
-| 160 | POST | `/fixture-gen/regenerate` | superadmin |
-| 161 | POST | `/fixture-gen/publish` | superadmin |
-| 162 | GET | `/club/:id` | member |
-| 163 | GET | `/players/club-:club?/team-:team?/gender-:gender?` | member |
-| 164 | GET | `/players/club-:club?` | member |
-| 165 | GET | `/players/team-:team?` | member |
-| 166 | GET | `/players/gender-:gender?` | member |
-| 167 | GET | `/players` | member |
-| 168 | GET | `/played-up-counts` | superadmin |
-| 169 | GET | `/manage-players` | member, then own club, or superadmin |
-| 170 | GET | `/manage-players/club-:club` | member, then club access |
-| 171 | GET | `/manage-players/club-:club/edit` | superadmin |
-| 172 | POST | `/api/teams/:id/order` | superadmin (api) |
-| 173 | POST | `/api/players/:id/move` | superadmin (api) |
-| 174 | POST | `/api/players/:id/release` | superadmin (api) |
-| 175 | GET | `/api/roster/club-:club/candidates` | superadmin (api) |
-| 176 | POST | `/api/roster/club-:club/players` | superadmin (api) |
-| 177 | POST | `/api/roster/club-:club/attach` | superadmin (api) |
-| 178 | POST | `/api/roster/club-:club/transfer` | superadmin (api) |
-| 179 | GET | `/forms/team-registration/:club/prefilled` | member, then club access |
-| 180 | GET | `/forms/team-registration/:club/docx` | member, then club access |
-| 181 | GET | `/email-scorecard` | member |
-| 182 | POST | `/email-scorecard` | member |
-| 183 | POST | `/add-scorecard-photo/:id(\d+)` | member, then own scorecard, or superadmin |
-| 184 | GET | `/admin/team-registrations` | member, then club access |
-| 185 | POST | `/admin/team-registrations/review` | member, then club access |
-| 186 | POST | `/admin/team-registrations/apply` | member, then club access |
-| 187 | GET | `/scorecard-photo/:id(\d+)` | member |
-| 188 | POST | `/player/:id(\d+)` | member, then own club's player, or superadmin |
-| 189 | GET | `/club-api/:id` | superadmin |
+| 13 | GET | `/tasks/lewis-reminders` | cron:LEWIS_REMINDER_TOKEN |
+| 14 | GET | `/tasks/login-cull` | cron:LOGIN_CULL_TOKEN |
+| 15 | GET | `/keep-login/:token` | token:keep-login link |
+| 16 | POST | `/keep-login/:token` | token:keep-login link |
+| 17 | GET | `/sign-s3` | member |
+| 18 | POST | `/new-users-v2` | public |
+| 19 | GET | `/approve-user/:userId` | superadmin |
+| 20 | POST | `/approve-user/:userId` | superadmin |
+| 21 | GET | `/resultImage/:homeTeam/:awayTeam/:homeScore/:awayScore/:division` | public |
+| 22 | GET | `/resultImage/:homeTeam/:awayTeam/:homeScore/:awayScore/:division/story.jpg` | public |
+| 23 | GET | `/league-table-image/:division` | public |
+| 24 | GET | `/fixtures-image/:division` | public |
+| 25 | GET | `/social-video/:aspect` | public |
+| 26 | GET | `/` | public |
+| 27 | GET | `/contact-us` | public |
+| 28 | POST | `/contact-us` | public |
+| 29 | GET | `/info/clubs` | public |
+| 30 | GET | `/clubs/:slug` | public |
+| 31 | GET | `/rules` | public |
+| 32 | GET | `/history` | public |
+| 33 | GET | `/privacy-policy` | public |
+| 34 | GET | `/event/:id(\d+)/:date-:homeTeam-:awayTeam` | public |
+| 35 | POST | `/fixture/rearrangement` | superadmin |
+| 36 | GET | `/fixture-players` | member, then own club, or superadmin |
+| 37 | GET | `/fixture-players/*` | member, then own club, or superadmin |
+| 38 | POST | `/fixture/reminder` | superadmin |
+| 39 | GET | `/fixtures` | public |
+| 40 | GET | `/fixtures/*` | public |
+| 41 | GET | `/results/*` | public |
+| 42 | GET | `/calendars/*` | public |
+| 43 | GET | `/results-grid/*` | public |
+| 44 | GET | `/tables/All` | public |
+| 45 | GET | `/tables/All/:season` | public |
+| 46 | GET | `/tables/:division` | public |
+| 47 | GET | `/tables/:division/:season` | public |
+| 48 | GET | `/teams` | public |
+| 49 | GET | `/clubs` | public |
+| 50 | POST | `/teams` | public |
+| 51 | GET | `/eligiblePlayers/:id(\d+)/:gender` | member (api) |
+| 52 | GET | `/elo-chart` | member, then own club, or superadmin |
+| 53 | GET | `/api/player-elo` | member (api) |
+| 54 | GET | `/api/players/search` | member (api) |
+| 55 | GET | `/api/seasons` | public |
+| 56 | GET | `/players/eloBackfillAdmin` | superadmin |
+| 57 | GET | `/players/eloBackfillAll` | superadmin |
+| 58 | GET | `/players/eloFullRecalc` | superadmin |
+| 59 | GET | `/dev/elo-audit` | devOnly |
+| 60 | GET | `/dev/elo-raw/:playerId(\d+)` | devOnly |
+| 61 | GET | `/player/:id(\d+)/update` | member, then own club's player, or superadmin |
+| 62 | GET | `/playerStats/:id(\d+)/:fullName` | member, then own club's player, or superadmin |
+| 63 | GET | `/lewis-shield` | public |
+| 64 | GET | `/lewis-shield/handicap` | member, then own ties; shown from 21:30 on the night |
+| 65 | GET | `/lewis-shield/handicaps` | member, then Lewis secretary or superadmin |
+| 66 | POST | `/lewis-shield/handicaps/:id(\d+)` | member, then Lewis secretary or superadmin |
+| 67 | GET | `/lewis-shield/handicaps/:id(\d+)/squads` | member, then Lewis secretary or superadmin |
+| 68 | GET | `/lewis-shield/:season` | public |
+| 69 | GET | `/populated-scorecard/:division/:home_team/:away_team/:home_man_1/:home_man_2/:home_man_3/:home_man_4/:home_lady_1/:home_lady_2/:away_man_1/:away_man_2/:away_man_3/:away_man_4/:away_lady_1/:away_lady_2/:Game1homeScore/:Game1awayScore/:Game2homeScore/:Game2awayScore/:Game3homeScore/:Game3awayScore/:Game4homeScore/:Game4awayScore/:Game5homeScore/:Game5awayScore/:Game6homeScore/:Game6awayScore/:Game7homeScore/:Game7awayScore/:Game8homeScore/:Game8awayScore/:Game9homeScore/:Game9awayScore/:Game10homeScore/:Game10awayScore/:Game11homeScore/:Game11awayScore/:Game12homeScore/:Game12awayScore/:Game13homeScore/:Game13awayScore/:Game14homeScore/:Game14awayScore/:Game15homeScore/:Game15awayScore/:Game16homeScore/:Game16awayScore/:Game17homeScore/:Game17awayScore/:Game18homeScore/:Game18awayScore` | member |
+| 70 | GET | `/scorecard/fixture/:id(\d+)` | member, then either club, or superadmin |
+| 71 | GET | `/admin/homepage-content` | superadmin |
+| 72 | GET | `/admin/homepage-content/create` | superadmin |
+| 73 | POST | `/admin/homepage-content` | superadmin |
+| 74 | GET | `/admin/homepage-content/:id` | superadmin |
+| 75 | POST | `/admin/homepage-content/:id` | superadmin |
+| 76 | POST | `/admin/homepage-content/:id/delete` | superadmin |
+| 77 | GET | `/admin/site-settings` | superadmin |
+| 78 | POST | `/admin/site-settings` | superadmin |
+| 79 | GET | `/admin/link-auth-accounts` | superadmin |
+| 80 | POST | `/admin/link-auth-accounts` | superadmin |
+| 81 | POST | `/admin/link-auth-accounts/unlink` | superadmin |
+| 82 | POST | `/admin/link-auth-accounts/record-email-links` | superadmin |
+| 83 | POST | `/admin/link-auth-accounts/keep` | superadmin |
+| 84 | POST | `/admin/link-auth-accounts/delete-due` | superadmin |
+| 85 | GET | `/admin/registration-reminders` | superadmin |
+| 86 | POST | `/admin/registration-reminders/:club(\d+)/received` | superadmin |
+| 87 | POST | `/admin/registration-reminders/:club(\d+)/chase` | superadmin |
+| 88 | GET | `/admin` | superadmin |
+| 89 | GET | `/admin/missed-three` | superadmin |
+| 90 | GET | `/admin/missed-three/:playerId(\d+)/notice` | superadmin |
+| 91 | GET | `/admin/missed-three/:playerId(\d+)/notice/email` | superadmin |
+| 92 | POST | `/admin/missed-three/:playerId(\d+)/notice` | superadmin |
+| 93 | GET | `/admin/league-run-in` | superadmin |
+| 94 | GET | `/admin/team-strength` | superadmin |
+| 95 | GET | `/admin/team-strength/compare` | superadmin |
+| 96 | POST | `/admin/team-strength/run` | cron:STRENGTH_RUN_TOKEN |
+| 97 | GET | `/api/player-strength` | superadmin (api) |
+| 98 | GET | `/admin/social/weekly-tables` | superadmin |
+| 99 | POST | `/admin/social/weekly-tables` | cron:SOCIAL_WEEKLY_TABLES_TOKEN |
+| 100 | GET | `/admin/social/weekly-fixtures` | superadmin |
+| 101 | POST | `/admin/social/weekly-fixtures` | cron:SOCIAL_WEEKLY_FIXTURES_TOKEN |
+| 102 | GET | `/api/social/generate-weekly-video` | cron:SOCIAL_WEEKLY_VIDEO_TOKEN |
+| 103 | GET | `/admin/social/weekly-video` | superadmin |
+| 104 | POST | `/admin/social/weekly-video` | cron:SOCIAL_WEEKLY_VIDEO_TOKEN |
+| 105 | POST | `/admin/social/results/meta` | cron:SOCIAL_RESULTS_META_TOKEN |
+| 106 | GET | `/notifications` | public |
+| 107 | POST | `/api/push/subscribe` | public |
+| 108 | DELETE | `/api/push/subscribe` | public |
+| 109 | POST | `/api/push/subscription` | public |
+| 110 | POST | `/admin/push/reminders` | cron:PUSH_CRON_TOKEN |
+| 111 | GET | `/admin/push` | superadmin |
+| 112 | POST | `/admin/push/test` | superadmin |
+| 113 | GET | `/admin/spam` | superadmin |
+| 114 | POST | `/admin/spam` | superadmin |
+| 115 | POST | `/admin/spam/:id/active` | superadmin |
+| 116 | GET | `/admin/inbound-email` | superadmin |
+| 117 | GET | `/admin/player-requests` | superadmin |
+| 118 | GET | `/admin/player-requests/match` | superadmin |
+| 119 | GET | `/admin/player-requests/:id` | superadmin |
+| 120 | POST | `/admin/player-requests/:id/candidates/:index` | superadmin |
+| 121 | POST | `/admin/player-requests/:id/candidates` | superadmin |
+| 122 | POST | `/admin/player-requests/:id/status` | superadmin |
+| 123 | GET | `/admin/rearrangements` | superadmin |
+| 124 | GET | `/admin/rearrangements/:id` | superadmin |
+| 125 | POST | `/admin/rearrangements/:id/apply` | superadmin |
+| 126 | POST | `/admin/rearrangements/:id/status` | superadmin |
+| 127 | GET | `/admin/clubs` | superadmin |
+| 128 | GET | `/admin/clubs/create` | superadmin |
+| 129 | POST | `/admin/clubs` | superadmin |
+| 130 | GET | `/admin/clubs/:id(\d+)` | superadmin |
+| 131 | POST | `/admin/clubs/:id(\d+)` | superadmin |
+| 132 | GET | `/admin/teams` | superadmin |
+| 133 | GET | `/admin/teams/create` | superadmin |
+| 134 | POST | `/admin/teams` | superadmin |
+| 135 | POST | `/admin/teams/:id(\d+)/move` | superadmin |
+| 136 | GET | `/admin/teams/:id(\d+)` | superadmin |
+| 137 | POST | `/admin/teams/:id(\d+)` | superadmin |
+| 138 | POST | `/admin/fixture/:id(\d+)/date` | superadmin |
+| 139 | POST | `/admin/fixture/:id(\d+)/concede` | superadmin |
+| 140 | GET | `/admin/lewis` | superadmin |
+| 141 | POST | `/admin/lewis/:drawPos(\d+)/result` | superadmin |
+| 142 | GET | `/admin/scorecard-ocr` | superadmin |
+| 143 | GET | `/admin/scorecard-ocr/review` | superadmin |
+| 144 | GET | `/admin/scorecard-ocr/image` | superadmin |
+| 145 | POST | `/scorecard-ocr/analyse` | member |
+| 146 | POST | `/scorecard-document/convert` | member |
+| 147 | GET | `/admin/distribution` | superadmin |
+| 148 | POST | `/admin/distribution/preview` | superadmin |
+| 149 | POST | `/admin/distribution/send` | superadmin |
+| 150 | POST | `/scorecard-beta` | superadmin |
+| 151 | GET | `/populated-scorecard-beta/:id(\d+)` | superadmin |
+| 152 | GET | `/login` | public |
+| 153 | GET | `/callback` | public |
+| 154 | GET | `/logout` | public |
+| 155 | GET | `/player-stats/*` | member |
+| 156 | GET | `/player-stats` | member |
+| 157 | GET | `/pair-stats/*` | member |
+| 158 | GET | `/pair-stats` | member |
+| 159 | GET | `/admin/results/*` | member |
+| 160 | GET | `/fixture-gen` | superadmin |
+| 161 | POST | `/fixture-gen/regenerate` | superadmin |
+| 162 | POST | `/fixture-gen/publish` | superadmin |
+| 163 | GET | `/club/:id` | member |
+| 164 | GET | `/players/club-:club?/team-:team?/gender-:gender?` | member |
+| 165 | GET | `/players/club-:club?` | member |
+| 166 | GET | `/players/team-:team?` | member |
+| 167 | GET | `/players/gender-:gender?` | member |
+| 168 | GET | `/players` | member |
+| 169 | GET | `/played-up-counts` | superadmin |
+| 170 | GET | `/manage-players` | member, then own club, or superadmin |
+| 171 | GET | `/manage-players/club-:club` | member, then club access |
+| 172 | GET | `/manage-players/club-:club/edit` | superadmin |
+| 173 | POST | `/api/teams/:id/order` | superadmin (api) |
+| 174 | POST | `/api/players/:id/move` | superadmin (api) |
+| 175 | POST | `/api/players/:id/release` | superadmin (api) |
+| 176 | GET | `/api/roster/club-:club/candidates` | superadmin (api) |
+| 177 | POST | `/api/roster/club-:club/players` | superadmin (api) |
+| 178 | POST | `/api/roster/club-:club/attach` | superadmin (api) |
+| 179 | POST | `/api/roster/club-:club/transfer` | superadmin (api) |
+| 180 | GET | `/forms/team-registration/:club/prefilled` | member, then club access |
+| 181 | GET | `/forms/team-registration/:club/docx` | member, then club access |
+| 182 | GET | `/email-scorecard` | member |
+| 183 | POST | `/email-scorecard` | member |
+| 184 | POST | `/add-scorecard-photo/:id(\d+)` | member, then own scorecard, or superadmin |
+| 185 | GET | `/admin/team-registrations` | member, then club access |
+| 186 | POST | `/admin/team-registrations/review` | member, then club access |
+| 187 | POST | `/admin/team-registrations/apply` | member, then club access |
+| 188 | GET | `/scorecard-photo/:id(\d+)` | member |
+| 189 | POST | `/player/:id(\d+)` | member, then own club's player, or superadmin |
+| 190 | GET | `/club-api/:id` | superadmin |

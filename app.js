@@ -523,6 +523,7 @@ let contactus_controller = require(__dirname + '/controllers/contactusController
 let spam_admin_controller = require(__dirname + '/controllers/spamAdminController');
 let registration_reminder_controller = require(__dirname + '/controllers/registrationReminderController');
 let missing_scorecards_controller = require(__dirname + '/controllers/missingScorecardsController');
+const lewis_reminder_controller = require(__dirname + '/controllers/lewisReminderController');
 let weekly_tables_controller = require(__dirname + '/controllers/weeklyTablesController');
 let weekly_fixtures_controller = require(__dirname + '/controllers/weeklyFixturesController');
 let weekly_video_controller = require(__dirname + '/controllers/weeklyVideoController');
@@ -580,6 +581,13 @@ app.use(filterState.middleware)
     app.get('/tasks/missing-scorecards',
       access.cron(requireCronCaller({ envVar: 'MISSING_SCORECARDS_TOKEN', callerProp: 'cronCaller' })),
       missing_scorecards_controller.run);
+
+    // The Lewis Shield reminders to a tie's captains, a week before and on the morning
+    // (controllers/lewisReminderController.js). Same gate as above. Unset
+    // LEWIS_REMINDER_TOKEN means inert. Each send is claimed first, so a rerun is harmless.
+    app.get('/tasks/lewis-reminders',
+      access.cron(requireCronCaller({ envVar: 'LEWIS_REMINDER_TOKEN', callerProp: 'cronCaller' })),
+      lewis_reminder_controller.run);
 
     // The monthly login cull: warns logins unused for a year (controllers/authCullController.js).
     // Same gate as above. Unset LOGIN_CULL_TOKEN means inert. It deletes nothing.

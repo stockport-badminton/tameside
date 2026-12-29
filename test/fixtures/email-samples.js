@@ -87,6 +87,9 @@ module.exports = {
     ],
     rollover: 'The next season starts on 2027-06-30. Archive 2026/27 before then: '
       + 'node tools/season-archive.js 20262027.',
+    handicaps: [{ date: 'Sun 3 Jan 2027', match: 'Syddal Park A v Hyde A' }],
+    handicapsUrl: 'https://tameside-badminton.co.uk/lewis-shield/handicaps',
+    handicapDaysAhead: 3,
     daysAgo: 6,
     whyReceiving: 'You are receiving this because you are the league&rsquo;s results secretary '
       + 'and a scorecard or a result post needs attention.',
@@ -120,5 +123,23 @@ module.exports = {
     senderName: 'Neil',
     whyReceiving: 'You are receiving this because you are listed as a club or match secretary '
       + 'for College Green in the league&rsquo;s records.',
+  },
+  // The shape controllers/lewisReminderController buildReminder returns as `data`;
+  // test/lewis-reminder.test.js asserts the builder produces exactly these keys.
+  'lewis-reminder': {
+    tonight: false, match: 'Syddal Park A v Hyde A', round: 'Preliminary round',
+    dayLabel: 'Sunday 3 January', homeTeamName: 'Syddal Park A', awayTeamName: 'Hyde A',
+    handicapUrl: 'https://tameside-badminton.co.uk/lewis-shield/handicap',
+    drawUrl: 'https://tameside-badminton.co.uk/lewis-shield',
+    contactUrl: 'https://tameside-badminton.co.uk/contact-us',
+    secretary: 'Jonny Butler', setBy: 'the Lewis secretary, Jonny Butler',
+    nextLine: 'If you win, you go into Round 1. It will be one of these:',
+    next: [{ date: 'Tuesday 12 January 2027', teams: 'GHAP A v Hyde A' }, { date: 'Tuesday 19 January 2027', teams: 'GHAP A v Syddal Park A' }],
+    images: {
+      handicap: 'https://tameside-badminton.co.uk/static/images/emails/lewis-handicap-example.png?v=abc',
+      possibleDates: 'https://tameside-badminton.co.uk/static/images/emails/lewis-possible-dates.png?v=abc',
+    },
+    whyReceiving: 'You are receiving this because you are listed as the captain or a club secretary '
+      + 'of Syddal Park A or Hyde A, who play each other in the Lewis Shield.',
   },
 };

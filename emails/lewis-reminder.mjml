@@ -1,0 +1,148 @@
+<mjml>
+  <mj-head>
+    <mj-include path="./_theme.mjml" />
+    <mj-title>Lewis Shield: <%= match %></mj-title>
+    <mj-preview><%= tonight ? 'Tonight' : dayLabel %>: <%= match %> is also a Lewis Shield tie. Here's how it works.</mj-preview>
+  </mj-head>
+  <mj-body background-color="#eef0f4" width="600px">
+    <mj-include path="./_header.mjml" />
+
+    <mj-section padding="28px 0 0">
+      <mj-column>
+        <mj-text mj-class="label" text-transform="uppercase">Lewis Shield &middot; <%= round %></mj-text>
+        <mj-text mj-class="h1" padding="6px 24px 0"><%= match %></mj-text>
+        <mj-text mj-class="muted" padding="4px 24px 0"><%= tonight ? 'Tonight' : dayLabel %></mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="16px 0 0">
+      <mj-column>
+        <mj-text>Hi both,</mj-text>
+        <mj-raw><% if (tonight) { %></mj-raw>
+        <mj-text padding="12px 24px 0">
+          Tonight's match is also a Lewis Shield tie. The handicap will be on the website from
+          <strong>9:30pm</strong>.
+        </mj-text>
+        <mj-button href="<%= handicapUrl %>" css-class="cta">See the handicap (from 9:30pm)</mj-button>
+        <mj-raw><% } else { %></mj-raw>
+        <mj-text padding="12px 24px 0">
+          Your match on <%= dayLabel %> is also a Lewis Shield tie. Here's how it works.
+        </mj-text>
+        <mj-raw><% } %></mj-raw>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="16px 24px 0">
+      <mj-column background-color="#f4f6f9" padding="16px 20px" border-radius="6px">
+        <mj-text padding="0"><strong>In short</strong></mj-text>
+        <mj-text padding="6px 0 0">
+          1. A Lewis tie is one of your normal league matches. Play it as normal.<br />
+          2. The cup goes to the side with more <strong>points</strong> (not games), once the handicap is added.<br />
+          3. The handicap appears on the website from 9:30pm on the night.<br />
+          4. Send your scorecard in as normal. That's it.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="20px 0 0">
+      <mj-column>
+        <mj-text mj-class="value" color="#0b2d6d">One match, two competitions</mj-text>
+        <mj-text padding="6px 24px 0">
+          There are no extra matches. It counts twice:<br />
+          &bull; <strong>League:</strong> games won, as always.<br />
+          &bull; <strong>Lewis Shield:</strong> total points over all 18 games, plus the handicap.
+        </mj-text>
+        <mj-text padding="10px 24px 0">
+          <strong>Play every game as normal, setting included.</strong> At 20-all, play on until
+          someone is two points clear (or reaches 30). Don't stop at 21-20: every point counts
+          towards the cup.
+        </mj-text>
+        <mj-text padding="10px 24px 0">
+          So you can win one and lose the other. In September, Edgeley A beat College Green A 13-5
+          in games and 351-285 in points. With a 70-point handicap, College Green would have won
+          the cup tie 355-351.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="20px 0 0">
+      <mj-column>
+        <mj-text mj-class="value" color="#0b2d6d">The handicap</mj-text>
+        <mj-text padding="6px 24px 0">
+          The handicap is points added to one side's total, set by <%= setBy %>. It
+          stays hidden until 9:30pm on the night, so nobody can pick a team
+          to suit it.
+        </mj-text>
+        <mj-text padding="10px 24px 0">
+          To see it, log in at <a href="<%= handicapUrl %>" style="color:#0d6efd;">tameside-badminton.co.uk/lewis-shield/handicap</a>.
+          Both captains and both clubs' secretaries can see it. If you're captaining on the night
+          but aren't the registered captain, ask your club secretary.
+        </mj-text>
+        <mj-image src="<%= images.handicap %>" alt="The handicap page after 9:30pm, showing which team receives how many points"
+                  width="520px" padding="14px 24px 0" border="1px solid #e4e8ee" border-radius="6px" />
+        <mj-text mj-class="muted" align="center" padding="4px 24px 0">Example only.</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="20px 0 0">
+      <mj-column>
+        <mj-text mj-class="value" color="#0b2d6d">After the match</mj-text>
+        <mj-text padding="6px 24px 0">
+          Send your scorecard in as normal, with every game's score. You don't need to add
+          anything up: <%= secretary %> works it out from the scorecard and updates the draw.
+          Every point counts, so please check the scores.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="20px 0 0">
+      <mj-column>
+        <mj-text mj-class="value" color="#0b2d6d">The draw, and "possible dates"</mj-text>
+        <mj-text padding="6px 24px 0">
+          "No Team" on the <a href="<%= drawUrl %>" style="color:#0d6efd;">draw</a> means "the
+          winner of an earlier tie". Where a winner could meet more than one team, the draw lists
+          every league match that could be the tie. Once the result is in, the right one becomes
+          the Lewis tie and the others are played as ordinary league matches.
+        </mj-text>
+        <mj-image src="<%= images.possibleDates %>" alt="A tie on the draw with its possible dates opened"
+                  width="260px" padding="14px 24px 0" />
+        <mj-text mj-class="muted" align="center" padding="4px 24px 0">Example from the draw.</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-raw><% if (nextLine) { %></mj-raw>
+    <mj-section padding="16px 24px 0">
+      <mj-column background-color="#f4f6f9" padding="16px 20px" border-radius="6px">
+        <mj-text mj-class="label" text-transform="uppercase" padding="0">If you win</mj-text>
+        <mj-text padding="6px 0 0"><%= nextLine %></mj-text>
+        <mj-text padding="6px 0 0">
+          <% next.forEach(function (n) { %><strong><%= n.date %></strong>: <%= n.teams %><br /><% }) %>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-raw><% } %></mj-raw>
+
+    <mj-section padding="20px 0 0">
+      <mj-column>
+        <mj-text mj-class="value" color="#0b2d6d">Please don't rearrange Lewis ties</mj-text>
+        <mj-text padding="6px 24px 0">
+          Each round depends on the one before. Until a tie is played, we can't tell which fixture
+          is the next round's tie. If you really can't play on the date, contact the results
+          secretary as soon as possible.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section padding="20px 0 26px">
+      <mj-column>
+        <mj-text>
+          Questions: reply to this email, or choose "Lewis Shield Secretary" on the
+          <a href="<%= contactUrl %>" style="color:#0d6efd;">contact page</a>.
+        </mj-text>
+        <mj-text padding="12px 24px 0">Good luck!</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-include path="./_footer.mjml" />
+  </mj-body>
+</mjml>
