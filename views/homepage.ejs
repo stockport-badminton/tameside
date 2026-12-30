@@ -11,6 +11,7 @@
   var recentList = (typeof result !== 'undefined' ? result : []).slice().reverse().slice(0, HOME_LIST_MAX);
   var upcomingList = (typeof row !== 'undefined' ? row : []).slice(0, HOME_LIST_MAX);
   var newsList = (typeof announcements !== 'undefined' ? announcements : []);
+  var lewisLabelFor = function(f){ return (typeof lewisLabels !== 'undefined' && lewisLabels) ? lewisLabels.get(Number(f.id)) : null; };
 %>
 
 <div class="container home-body">
@@ -76,11 +77,16 @@
         </div>
         <% if (upcomingList.length > 0) { %>
         <ul class="home-list">
-            <% upcomingList.forEach(function(f){ var d = new Date(f['date']); %>
+            <% upcomingList.forEach(function(f){ var d = new Date(f['date']); var lewis = lewisLabelFor(f); %>
             <li>
                 <span class="home-list-date"><%= shortDate(d) %></span>
                 <a class="home-list-fixture" href="<%= eventPath(f) %>">
                     <%= f['homeTeam'] %> <span class="home-list-v">v</span> <%= f['awayTeam'] %>
+                    <% if (lewis && lewis.kind === 'tie') { %>
+                    <span class="home-list-lewis" title="Lewis Shield, <%= lewis.round %>. Also a league match."><%- icon('trophy') %> Lewis Shield</span>
+                    <% } else if (lewis) { %>
+                    <span class="home-list-lewis home-list-lewis-possible" title="A Lewis Shield tie (<%= lewis.round %>) if an earlier result goes that way. A league match either way.">Possible Lewis tie</span>
+                    <% } %>
                 </a>
             </li>
             <% }) %>

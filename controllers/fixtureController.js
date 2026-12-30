@@ -41,6 +41,7 @@ const { resultImagePath } = require('../utils/socialPaths');
 // One mailer for every league email; templates compile from emails/*.mjml.
 const mailer = require('../utils/mailer');
 const log = require('../utils/log');
+const lewisBracket = require('../utils/lewisBracket');
 
 // Test-only seam: exposes the same client instance the module sends through, so tests can
 // stub `.post` (mock.method) instead of hitting the real Mailjet API. It MUST be the very
@@ -306,6 +307,26 @@ exports.validateScorecard = [
   ...MIXED_LADY_FIELDS.map((f) => body(f, "Please choose a player.").isInt()),
 ];
 
+// Which upcoming fixtures are Lewis Shield ties: Map(fixture id -> { kind, round }), from
+// utils/lewisBracket.fixtureLabels. A tie the draw has decided says "Lewis Shield"; one that
+// depends on an earlier result says "Possible", since before a prelim is played both of the
+// next round's fixtures are flagged. The draw is read only when a listed fixture is flagged,
+// and a failure costs the labels, never the homepage.
+async function upcomingLewisLabels(rows) {
+  if (!(rows || []).some(f => f.lewis_round != null)) return new Map()
+  try {
+    const [bracket, meta, fixtures] = await Promise.all([
+      promisify(Team.getLewisBracket)(),
+      promisify(Team.getLewisMeta)(),
+      Team.getLewisFixtures(),
+    ])
+    return lewisBracket.fixtureLabels({ bracket, prelimCount: meta.prelimCount, jValues: meta.jValues, fixtures })
+  } catch (err) {
+    log.warn({ err }, 'homepage: Lewis Shield labels failed')
+    return new Map()
+  }
+}
+
 exports.fixture_get_summary = function(req, res,next) {
   Fixture.getOutstandingScorecards(function(err,scorecards){
     if (err){
@@ -335,6 +356,7 @@ exports.fixture_get_summary = function(req, res,next) {
             // homepage request — uncached, no timeout — for a gallery homepage.ejs never
             // rendered. If the gallery is ever built, port Stockport's
             // utils/cloudinaryGallery.js (cached, hard deadline, never rejects) — HARD-43.
+            upcomingLewisLabels(upcomingFixtures).then(function(lewisLabels){
             res.render('homepage', {
                 static_path: '/static',
                 title : "Homepage",
@@ -344,8 +366,10 @@ exports.fixture_get_summary = function(req, res,next) {
                 result : recentResults,
                 row : upcomingFixtures,
                 scorecards:scorecards,
-                announcements : announcements
+                announcements : announcements,
+                lewisLabels : lewisLabels
             });
+            }).catch(next)
           })
       }
     })

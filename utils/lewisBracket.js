@@ -144,4 +144,26 @@ function analyse({ bracket, prelimCount, jValues, fixtures }) {
   return { slots, possible }
 }
 
-module.exports = { PLACEHOLDER, ROUND_LABELS, advanceTarget, roundOf, winnerOf, analyse }
+/**
+ * How to label each flagged fixture in a list: Map(fixture id -> { kind, round }).
+ *   tie       the draw has decided this slot and this is its only fixture
+ *   possible  a tie only if an earlier result goes a certain way (or one of two legs)
+ * A flagged fixture the draw has ruled out, or a slot already played, gets nothing:
+ * it is a plain league match.
+ */
+function fixtureLabels({ bracket, prelimCount, jValues, fixtures }) {
+  const { slots } = analyse({ bracket, prelimCount, jValues, fixtures })
+  const out = new Map()
+  for (const slot of slots.values()) {
+    if (slot.played) continue
+    const kind = slot.decided && slot.candidates.length === 1 ? 'tie' : 'possible'
+    for (const f of slot.candidates) {
+      const id = Number(f.id)
+      if (out.has(id) && out.get(id).kind === 'tie') continue
+      out.set(id, { kind, round: ROUND_LABELS[slot.round] || 'Lewis Shield' })
+    }
+  }
+  return out
+}
+
+module.exports = { PLACEHOLDER, ROUND_LABELS, advanceTarget, roundOf, winnerOf, analyse, fixtureLabels }

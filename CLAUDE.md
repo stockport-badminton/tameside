@@ -1239,6 +1239,11 @@ row has no date).
   did not have in Dec 2026 (the run says `secretaryCopied: false`). Claimed in
   `lewis_reminder_send` before sending (`migrations/lewis-reminder.sql` first).
   `test/lewis-reminder.test.js`.
+- **The homepage's Upcoming Fixtures flags ties** (Dec 2026, `lewisBracket.fixtureLabels`):
+  "Lewis Shield" for a slot's only fixture once the draw has decided it, a dashed "Possible
+  Lewis tie" for a fixture that is one only if an earlier result goes its way, nothing once
+  the draw rules it out. The draw is read only when a listed fixture has `lewis_round`, and
+  a failure costs the labels, never the page. `test/homepage-lewis.test.js`.
 - **The daily missing-scorecards email lists ties in the next 3 days with no handicap**
   (`LewisHandicap.unsetSoon`), with a "Set handicaps" link. It goes to the results mailbox,
   not to the Lewis secretary.

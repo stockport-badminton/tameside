@@ -2228,6 +2228,14 @@ table.dataTable > tbody > tr.status-void {
 .home-list-fixture { grid-column: 2 / -1; color: #1e3c72; font-weight: 500; text-decoration: none; }
 .home-list-fixture:hover { text-decoration: underline; }
 .home-list-v { color: #888; font-weight: 400; padding: 0 0.2rem; }
+.home-list-lewis {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px;
+    background: #fff4d6; color: #7a5200; border: 1px solid #f0d58a;
+    font-size: 0.75rem; font-weight: 600; white-space: nowrap; vertical-align: middle;
+}
+.home-list-lewis .icon { width: 0.8em; height: 0.8em; fill: currentColor; }
+.home-list-lewis-possible { background: transparent; color: #8a6d2b; border-style: dashed; font-weight: 500; }
 .home-more { font-weight: 600; color: #1e3c72; text-decoration: none; white-space: nowrap; }
 .home-more:hover { text-decoration: underline; }
 .home-empty { color: #888; margin: 0; }

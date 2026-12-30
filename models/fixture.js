@@ -115,6 +115,7 @@ exports.getupComing = async function(done){
     "fixture"."status",
     "fixture"."homeScore",
     "fixture"."awayScore",
+    "fixture".lewis_round,
     concat("teamCaptain"."first_name",' ',"teamCaptain"."family_name") as "teamCaptain",
     "teamCaptain".id as "teamCaptainId",
     concat("matchSecretary"."first_name",' ',"matchSecretary"."family_name") as "matchSecretary",

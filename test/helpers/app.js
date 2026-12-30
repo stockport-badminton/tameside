@@ -64,6 +64,7 @@ const MODELS = {
   LewisReminder: require('../../models/lewisReminder'),
   TeamStrength: require('../../models/teamStrength'),
   Push: require('../../models/push'),
+  HomepageContent: require('../../models/homepageContent'),
 };
 for (const [name, mod] of Object.entries(MODELS)) {
   for (const key of Object.keys(mod)) {
