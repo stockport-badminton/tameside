@@ -85,6 +85,9 @@
                                 <a class="dropdown-item" href="/player-stats">Individual Stats</a>
                                 <a class="dropdown-item" href="/pair-stats">Pair Stats</a>
                             <% } %>
+                            <% if (locals.isLewisSecretary) { %>
+                                <a class="dropdown-item" href="/lewis-shield/handicaps">Lewis Handicaps</a>
+                            <% } %>
                             <% if(locals.user.role == 'superadmin') { %>
                                 <%# Only the most-used tools, then everything else on /admin. This was all
                                     23, which was reachable (the menu scrolls) but not scannable. The

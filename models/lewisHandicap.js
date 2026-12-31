@@ -98,8 +98,24 @@ exports.secretaryId = async function () {
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
+// The same, cached for a minute, for the nav (models/userInViews.js), which asks on every
+// page a linked member loads. The pages themselves ask secretaryId, uncached. Never throws:
+// a failed read is "no secretary" until the next try.
+const NAV_TTL_MS = 60 * 1000
+let navCache = { at: 0, id: null }
+exports.navSecretaryId = async function () {
+  if (Date.now() - navCache.at < NAV_TTL_MS) return navCache.id
+  try {
+    navCache = { at: Date.now(), id: await exports.secretaryId() }
+  } catch (err) {
+    navCache = { at: Date.now(), id: null }
+  }
+  return navCache.id
+}
+
 /** Sets the secretary (a player id), or clears it with null. */
 exports.setSecretary = async function (playerId) {
+  navCache = { at: 0, id: null }
   if (playerId == null) {
     await sql`DELETE FROM site_setting WHERE key = ${SECRETARY_KEY}`
     return

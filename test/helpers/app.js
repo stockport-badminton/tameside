@@ -41,6 +41,10 @@ seasonModel.previous = () => '20232024';
 // Read by the daily missing-scorecards email; a test that wants a rollover notice sets it.
 seasonModel.rolloverDue = async () => null;
 
+// The nav asks whether a linked login is the Lewis secretary (models/userInViews.js); by
+// default nobody is, without a DB read. A test that wants it overrides navSecretaryId.
+require('../../models/lewisHandicap').navSecretaryId = async () => null;
+
 // Call-time override registry, keyed "ModelName.method".
 const overrides = new Map();
 function setModel(name, method, impl) { overrides.set(name + '.' + method, impl); }
