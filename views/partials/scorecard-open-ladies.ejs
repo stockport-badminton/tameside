@@ -1,0 +1,18 @@
+<%#
+  "A lady played in an Open slot": the tick box under one side's four men, and the line the
+  card reader writes to (static/js/open-ladies.js). Pass `side`, and on a form rendered with
+  players already in it, `menValues` (the four stored ids) and `ladies` (the side's
+  eligible ladies), so the box arrives ticked when a slot holds a lady.
+  No `name` on the box: it is never posted.
+-%>
+<%
+  var openLadyIds = (typeof ladies === 'undefined' || !ladies ? [] : ladies).map(function (r) { return String(r.id); });
+  var openLadyOn = (typeof menValues === 'undefined' || !menValues ? [] : menValues)
+    .some(function (v) { return openLadyIds.indexOf(String(v)) !== -1; });
+%>
+<div class="form-check mb-3">
+  <input class="form-check-input" type="checkbox" id="<%= side %>OpenLadies" autocomplete="off"<% if (openLadyOn) { %> checked<% } %>>
+  <label class="form-check-label" for="<%= side %>OpenLadies">A lady played in an Open slot</label>
+  <div class="form-text">Adds the ladies to this team's four Man lists.</div>
+  <div class="small text-primary-emphasis bg-primary-subtle rounded p-2 mt-1" id="<%= side %>OpenLadiesHint" role="status" hidden></div>
+</div>

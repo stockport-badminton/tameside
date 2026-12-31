@@ -268,3 +268,33 @@ describe('matchFixturePair — both header readings against the outstanding fixt
   it('refuses a fixture whose team reads clearly worse than the best team alone', () =>
     assert.strictEqual(matchFixturePair('Mellor A', 'Hyde B', [fx(2, T.aeroB, T.hydeB)], teams), null));
 });
+
+describe('a lady in an Open slot is suggested, never filled in', () => {
+  // Shell A at home to Alderley, 2025: Anna Wiza played Man 4 (Open B, Mixed D, Open D).
+  const men = [P('Owen', 'Bramley', 'Male'), P('Andrew', 'Buckley', 'Male'), P('Mike', 'Sukes', 'Male'), P('Raj', 'Harrison', 'Male')];
+  const ladies = [P('Anna', 'Wiza', 'Female'), P('Julie', 'Leeming', 'Female'), P('Carol', 'Denton', 'Female')];
+  const card = (names) => ({
+    events: ['Open A', 'Ladies', 'Open B', 'Mixed A', 'Mixed B', 'Mixed C', 'Mixed D', 'Open C', 'Open D']
+      .map((event) => ({ event, home: { playersRaw: names[event] || '' }, away: { playersRaw: '' } })),
+  });
+  const played = {
+    'Open A': 'O.Bramley A.Buckley', Ladies: 'J.Leeming C.Denton', 'Open B': 'M.Sukes WIZA A',
+    'Mixed A': 'O.Bramley J.Leeming', 'Mixed B': 'A.Buckley C.Denton', 'Mixed C': 'M.Sukes J.Leeming',
+    'Open C': 'O.Bramley A.Buckley', 'Open D': 'M.Sukes WIZA A',
+  };
+
+  it('names her, and leaves the slot empty', () => {
+    const m = matchScorecard(card(played), men.slice(0, 3).concat(ladies), []);
+    assert.deepStrictEqual(m.openLadies, { home: [{ id: ladies[0].id, name: 'Anna Wiza' }], away: [] });
+    assert.strictEqual(m.slots.home.men.filter(Boolean).length, 3);
+    assert.ok(!m.slots.home.men.some((x) => x && x.id === ladies[0].id));
+    assert.deepStrictEqual(Object.keys(m.slots.home), ['men', 'ladies'], 'the slots keep their shape');
+  });
+
+  it('says nothing when four men were read, or when she is in the Ladies event', () => {
+    const four = card(Object.assign({}, played, { 'Mixed D': 'R.Harrison C.Denton', 'Open D': 'M.Sukes R.Harrison' }));
+    assert.deepStrictEqual(matchScorecard(four, men.concat(ladies), []).openLadies.home, []);
+    const inLadies = card(Object.assign({}, played, { Ladies: 'WIZA A C.Denton' }));
+    assert.deepStrictEqual(matchScorecard(inLadies, men.slice(0, 3).concat(ladies), []).openLadies.home, []);
+  });
+});

@@ -107,6 +107,26 @@ const SLOT_EVENTS = {
   },
 };
 
+// A lady can play in an Open (Man) slot, and then she plays no Ladies event. So: read
+// clearly in an Open event, not read in Ladies, and a man's slot left empty for her.
+//
+// Only ever a SUGGESTION. Measured Dec 2026 over the filed cards (568 sides, with the four
+// real cases' second, male registrations taken out): it finds 3 of the 4 and is wrong on 15
+// other sides. Most Open misreads are a lady with a man's surname. At 0.55 it was wrong on
+// 41; at 0.8 it finds 2. Four cases is few, so re-measure when there are more.
+const OPEN_LADY_MIN = 0.75;
+
+function openLadiesFrom(players, scoreIn, men) {
+  const gaps = men.filter((m) => !m).length;
+  if (!gaps) return [];
+  const best = (c) => Math.max(0, ...Object.keys(scoreIn)
+    .filter((ev) => eventSpec(ev) === 'open').map((ev) => scoreIn[ev][c.id] || 0));
+  return players
+    .filter((c) => c.gender === 'Female' && !(scoreIn.Ladies && scoreIn.Ladies[c.id]) && best(c) >= OPEN_LADY_MIN)
+    .sort((a, b) => best(b) - best(a)).slice(0, gaps)
+    .map((c) => ({ id: c.id, name: c.name }));
+}
+
 const permutations = (arr) => (arr.length <= 1
   ? [arr]
   : arr.flatMap((x, i) => permutations(arr.slice(0, i).concat(arr.slice(i + 1))).map((rest) => [x].concat(rest))));
@@ -154,16 +174,22 @@ function matchScorecard(extraction, homeRoster, awayRoster) {
       }
       return best;
     };
+    const men = bestOrder(pick('Male', 4), SLOT_EVENTS[side].men);
     return {
-      men: bestOrder(pick('Male', 4), SLOT_EVENTS[side].men),
+      men,
       ladies: bestOrder(pick('Female', 2), SLOT_EVENTS[side].ladies),
+      openLadies: openLadiesFrom(Object.values(seen).map((a) => a.c), scoreIn, men),
     };
   };
 
   const slots = { home: slotsFor('home'), away: slotsFor('away') };
+  const openLadies = { home: slots.home.openLadies, away: slots.away.openLadies };
+  delete slots.home.openLadies;
+  delete slots.away.openLadies;
   return {
     events: events.map((e) => ({ event: e.event, spec: e.spec, home: e.home.pair, away: e.away.pair })),
     slots,
+    openLadies,
     mixed: mixedPicks(extraction, slots, { home: homeRoster, away: awayRoster }),
   };
 }

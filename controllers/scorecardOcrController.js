@@ -390,6 +390,8 @@ exports.analyse = async function (req, res) {
       // Per-Mixed-event picks where the card differs from the form's default pairing;
       // null means "keep the default". See scorecardMatch.mixedPicks.
       mixed: r.matched.mixed,
+      // Ladies who may be in an Open slot, per side: the wizard offers them, never fills one in.
+      openLadies: r.matched.openLadies,
       games: r.extraction.games,
       result: r.extraction.result,
       warnings: r.extraction.warnings,

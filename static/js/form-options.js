@@ -85,6 +85,8 @@
         frag.appendChild(option(0, 'No Player Home Team'));
         frag.appendChild(option(0, 'No Player Away Team'));
       });
+      // The "Ladies" group in the Open slots (static/js/open-ladies.js) is copied from these lists.
+      if (global.OpenLadies) eachTarget(targets, function (select) { global.OpenLadies.refresh(select.id); });
     },
   };
 })(window);

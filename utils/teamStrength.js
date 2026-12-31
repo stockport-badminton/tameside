@@ -193,6 +193,19 @@ function latestEntries(rows) {
   return rows.filter(r => keep.has(Number(r.id)))
 }
 
+// The game's four players as the rating knows them: [home1, home2, away1, away2]. The scales
+// for men and ladies are separate, so a lady in an Open slot (a man's position: all of a
+// *Mens game, the first of each pair in a *Mixed one) is rated there as a different player,
+// a man, under her negated id. Her own rating is then only ever from her games as a lady.
+// Negated ids stay inside the fit: every reader looks players up by their real id.
+function ratedPlayers(g, genderOf) {
+  const men = /Mens$/.test(g.gameType || '') ? [0, 1, 2, 3] : /Mixed$/.test(g.gameType || '') ? [0, 2] : []
+  return [g.homePlayer1, g.homePlayer2, g.awayPlayer1, g.awayPlayer2].map((p, i) => {
+    const id = Number(p)
+    return id && men.includes(i) && genderOf(id) === 'Female' ? -id : id
+  })
+}
+
 // Every usable game the rating is fitted to, oldest first. Each carries the division rank
 // each player was registered in that season (`divs`), so a fit at any date can give a
 // player their starting point as it was then.
@@ -203,20 +216,21 @@ function collectGames(rows, regs) {
     regDiv.set(`${r.season}:${r.id}`, r.divRank == null ? null : Number(r.divRank))
     if (r.gender) gender.set(Number(r.id), r.gender)
   }
+  const genderOf = p => (p < 0 ? 'Male' : gender.get(p) || '')
   const games = []
   for (const g of latestEntries(rows)) {
     if (!usableGame(g)) continue
-    const ps = [g.homePlayer1, g.homePlayer2, g.awayPlayer1, g.awayPlayer2].map(Number)
+    const ps = ratedPlayers(g, genderOf)
     games.push({
       t: new Date(g.date).getTime(), mixed: /Mixed/.test(g.gameType || ''),
       h1: ps[0], h2: ps[1], a1: ps[2], a2: ps[3], hs: Number(g.homeScore), as: Number(g.awayScore),
-      divs: ps.map(p => regDiv.get(`${g.season}:${p}`)),
+      divs: ps.map(p => regDiv.get(`${g.season}:${Math.abs(p)}`)),
       id: Number(g.id), fixture: Number(g.fixture), type: g.gameType, season: g.season,
       homeTeam: Number(g.homeTeam), awayTeam: Number(g.awayTeam),
     })
   }
   games.sort((a, b) => a.t - b.t)
-  return { games, genderOf: p => gender.get(p) || '' }
+  return { games, genderOf }
 }
 
 // The rating as it stood at `at`: fitted to the games before it, each player starting from
@@ -631,7 +645,7 @@ function snapshotRows(f, games, at) {
     if (at - g.t > 365 * DAY) continue
     for (const p of [g.h1, g.h2, g.a1, g.a2]) active.add(p)
   }
-  return [...active].sort((a, b) => a - b).map(p => ({
+  return [...active].filter(p => p > 0).sort((a, b) => a - b).map(p => ({
     player: p,
     rating: display(f.s.get(p)),
     se: Math.round(1000 * f.se.get(p)),
@@ -640,7 +654,7 @@ function snapshotRows(f, games, at) {
 
 module.exports = {
   SETTINGS, SIDE, RUBBERS, GAMES_PER_RUBBER, DAY,
-  display, sig, gameWin, fit, gameProb, usableGame, latestEntries, collectGames, fitAt,
+  display, sig, gameWin, fit, gameProb, usableGame, latestEntries, ratedPlayers, collectGames, fitAt,
   rubberProbs, scoreDistribution, fixtureDistribution, predictFixture, usualPlayers,
   rng, formSdFor, projectSeason, CATEGORY_GAMES, publicForecast, publicTeams,
   RESERVE_BASE, MAX_NOMINATED, ORDER_TIERS, MIN_RECENT_GAMES, CONFIDENCE, pStronger, orderFlags, levelPositions,

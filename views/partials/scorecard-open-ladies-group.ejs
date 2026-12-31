@@ -1,0 +1,13 @@
+<%#
+  The "Ladies" group at the foot of a man's list, rendered only when one of that side's four
+  man slots already holds a lady: a confirmation page or a validation re-render. Without it
+  the select has no option for her and shows somebody else. static/js/open-ladies.js owns
+  the group after that. Pass `ladies`, `menValues` and `selectedValue`.
+-%>
+<%
+  var groupIds = (ladies || []).map(function (r) { return String(r.id); });
+  var groupOn = (menValues || []).some(function (v) { return groupIds.indexOf(String(v)) !== -1; });
+%>
+<% if (groupOn) { %><optgroup label="Ladies" data-open-ladies>
+<% ladies.forEach(function (row) { %>  <option value="<%= row.id %>"<% if (String(selectedValue) === String(row.id)) { %> selected<% } %>><%= row.first_name %> <%= row.family_name %></option>
+<% }) %></optgroup><% } %>

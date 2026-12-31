@@ -94,6 +94,25 @@ describe('the games', () => {
   })
 })
 
+describe('a lady in an Open slot', () => {
+  const genderOf = p => ({ 1: 'Male', 2: 'Female', 3: 'Male', 4: 'Male', 5: 'Female', 6: 'Female' }[p] || '')
+  const g = (gameType, ...p) => ({ gameType, homePlayer1: p[0], homePlayer2: p[1], awayPlayer1: p[2], awayPlayer2: p[3] })
+
+  it('is rated there as a man, under her negated id; as herself everywhere else', () => {
+    assert.deepStrictEqual(model.ratedPlayers(g('SecondMens', 1, 2, 3, 4), genderOf), [1, -2, 3, 4])
+    // The first of a mixed pair is the man's place: hers in one pair, a usual pair in the other.
+    assert.deepStrictEqual(model.ratedPlayers(g('FourthMixed', 2, 5, 3, 6), genderOf), [-2, 5, 3, 6])
+    assert.deepStrictEqual(model.ratedPlayers(g('FirstLadies', 2, 5, 6, 0), genderOf), [2, 5, 6, 0])
+    assert.deepStrictEqual(model.ratedPlayers(g('FirstMens', 0, 1, 3, 4), genderOf), [0, 1, 3, 4])
+  })
+
+  it('and no weekly snapshot row is stored for the negated id', () => {
+    const f = { s: new Map([[1, 0], [-2, 0], [3, 0], [4, 0]]), se: new Map([[1, 0.1], [-2, 0.1], [3, 0.1], [4, 0.1]]) }
+    const rows = model.snapshotRows(f, [{ t: 0, h1: 1, h2: -2, a1: 3, a2: 4 }], 1000)
+    assert.deepStrictEqual(rows.map(r => r.player), [1, 3, 4])
+  })
+})
+
 describe('the fit', () => {
   // Four men of known strength, every pairing against every other, scores at their expected
   // share of 36 rallies. The fit should put them back in order.

@@ -2491,6 +2491,30 @@ say nothing about who conceded. Fills are counted in PostHog as
 `scorecard_conceded_filled`. `test/conceded-events.test.js`,
 `test/e2e/conceded-events.spec.js`.
 
+**A lady can play in an Open (Man 1-4) slot** (Dec 2026), and then plays her side's Open and
+"man's half" mixed games there, no Ladies event. Before this the lists were `gender = 'Male'`
+only, so she was registered a second time as a Male reserve, splitting her record in two.
+Never do that again.
+
+- **A tick box per side, not ladies in every list**: it is rare (8 player-matches in 345
+  fixtures) and GHAP A's list would go from 36 names to 59. `static/js/open-ladies.js` adds a
+  "Ladies" group to the four lists, copied from that side's Lady 1 list;
+  `FormOptions.fillPlayers` calls it after every refill. The box is never posted. The server
+  renders the group itself (`views/partials/scorecard-open-ladies-group.ejs`) when a stored or
+  re-posted slot holds a lady, or the select would show somebody else.
+- **The card reader suggests, never fills** (`openLadies`, `utils/scorecardMatch.js`): on the
+  filed cards it finds 3 of the 4 real cases and is wrong on 15 of the other sides.
+- **One duplicate check across all twelve slots**, so she can't be in Open and Ladies at once.
+- **Player and pair stats label a game by its `gameType`**, not by genders. They used the HOME
+  pair's genders for all four players, so a lady at home made everyone's Open game "Mixed".
+- **Team strength rates her Open games as a separate man**, under her negated id
+  (`ratedPlayers`): the men's and ladies' scales are separate. The negated id never leaves the
+  fit. ELO has one scale and one rating per person, so hers covers both.
+- `tools/merge-players.js` has a `stand-in` line for the old second registrations: the Female
+  row's registration wins. `--propose` also offers the two Paul Taylors, who are different
+  people: untick them.
+- `test/e2e/open-ladies.spec.js`.
+
 **The match date must be in the season and not after tomorrow** (`matchDateIsPlausible`,
 Stockport's `1796ff6`): `season.matchDateWindow()`, which `season.init()` builds from the
 season table and stretches back into last season during the June/July overlap. Null under

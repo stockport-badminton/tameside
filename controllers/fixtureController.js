@@ -244,6 +244,9 @@ function namePlayersInErrors(errorList, rosterRowSets) {
 
 const MEN_FIELDS = ["homeMan1", "homeMan2", "homeMan3", "homeMan4", "awayMan1", "awayMan2", "awayMan3", "awayMan4"];
 const LADY_FIELDS = ["homeLady1", "homeLady2", "awayLady1", "awayLady2"];
+// One group for the whole card: a lady can fill an Open (Man) slot, but not that and a
+// Ladies slot in the same match.
+const LINE_UP_FIELDS = [...MEN_FIELDS, ...LADY_FIELDS];
 const FIELD_LABELS = {
   homeMan1: "Home Man 1", homeMan2: "Home Man 2", homeMan3: "Home Man 3", homeMan4: "Home Man 4",
   awayMan1: "Away Man 1", awayMan2: "Away Man 2", awayMan3: "Away Man 3", awayMan4: "Away Man 4",
@@ -300,8 +303,7 @@ exports.validateScorecard = [
     .custom((value, { req }) => value != req.body.homeTeam)
     .withMessage("Home team and away team can't be the same."),
   ...GAME_LABELS.flatMap((label, i) => gameScoreValidators(i + 1, label)),
-  ...MEN_FIELDS.map((f) => noDuplicatePlayerValidator(f, MEN_FIELDS, FIELD_LABELS)),
-  ...LADY_FIELDS.map((f) => noDuplicatePlayerValidator(f, LADY_FIELDS, FIELD_LABELS)),
+  ...LINE_UP_FIELDS.map((f) => noDuplicatePlayerValidator(f, LINE_UP_FIELDS, FIELD_LABELS)),
   ...HOME_MIXED_MAN_FIELDS.map((f) => noDuplicatePlayerValidator(f, HOME_MIXED_MAN_FIELDS, MIXED_MAN_LABELS)),
   ...AWAY_MIXED_MAN_FIELDS.map((f) => noDuplicatePlayerValidator(f, AWAY_MIXED_MAN_FIELDS, MIXED_MAN_LABELS)),
   ...MIXED_LADY_FIELDS.map((f) => body(f, "Please choose a player.").isInt()),

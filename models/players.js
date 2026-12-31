@@ -537,6 +537,7 @@ exports.newGetPlayerStats = async function(searchObj,done){
       game."awayPlayer2",
       game."homeScore",
       game."awayScore",
+      game."gameType"::text AS "event",
       game."fixture",
       "seasonFixture"."homeTeam",
       "seasonFixture"."awayTeam"
@@ -553,11 +554,11 @@ exports.newGetPlayerStats = async function(searchObj,done){
   "gameTypeGender" as (
     SELECT
       "seasonFixtureGame".*,
+      -- The event played, not the players' genders: a lady can play in an Open slot, and
+      -- it used to be worked out from the home pair and applied to all four players.
       CASE
-        WHEN "homePlayer1"."gender" = "homePlayer2"."gender"
-        AND "homePlayer1"."gender" = 'Male' THEN 'Mens'
-        WHEN "homePlayer1"."gender" = "homePlayer2"."gender"
-        AND "homePlayer1"."gender" = 'Female' THEN 'Ladies'
+        WHEN "event" LIKE '%Mens' THEN 'Mens'
+        WHEN "event" LIKE '%Ladies' THEN 'Ladies'
         ELSE 'Mixed'
       END AS "gameType"
     FROM
@@ -806,6 +807,7 @@ exports.newGetPairStats = async function(searchObj,done){
       game."awayPlayer2",
       game."homeScore",
       game."awayScore",
+      game."gameType"::text AS "event",
       game."fixture",
       "seasonFixture"."homeTeam",
       "seasonFixture"."awayTeam"
@@ -822,11 +824,11 @@ exports.newGetPairStats = async function(searchObj,done){
   "gameTypeGender" as (
     SELECT
       "seasonFixtureGame".*,
+      -- The event played, not the players' genders: a lady can play in an Open slot, and
+      -- it used to be worked out from the home pair and applied to all four players.
       CASE
-        WHEN "homePlayer1"."gender" = "homePlayer2"."gender"
-        AND "homePlayer1"."gender" = 'Male' THEN 'Mens'
-        WHEN "homePlayer1"."gender" = "homePlayer2"."gender"
-        AND "homePlayer1"."gender" = 'Female' THEN 'Ladies'
+        WHEN "event" LIKE '%Mens' THEN 'Mens'
+        WHEN "event" LIKE '%Ladies' THEN 'Ladies'
         ELSE 'Mixed'
       END AS "gameType",
       "homePlayer1"."gender" AS "playergender"

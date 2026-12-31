@@ -75,18 +75,20 @@ async function build(now) {
       byFixture.set(fixture, f)
       played.set(team, byFixture)
     }
+    // A lady in an Open slot is nobody's usual lady, and Man 3 is not her place in the
+    // ladies' order: her negated id matches no squad below.
+    const [h1, h2, a1, a2] = model.ratedPlayers(g, input.genderOf)
     const at = model.levelPositions(g.gameType)
-    if (at) [[g.homePlayer1, home, at.home[0]], [g.homePlayer2, home, at.home[1]],
-      [g.awayPlayer1, away, at.away[0]], [g.awayPlayer2, away, at.away[1]]].forEach(([p, team, pos]) => {
-      p = Number(p)
+    if (at) [[h1, home, at.home[0]], [h2, home, at.home[1]],
+      [a1, away, at.away[0]], [a2, away, at.away[1]]].forEach(([p, team, pos]) => {
       if (!p || ownTeam.get(p) !== team) return
       const byFixture = cardPos.get(p) || new Map()
       byFixture.set(fixture, pos)
       cardPos.set(p, byFixture)
     })
     if (!model.usableGame(g)) continue
-    ;[[g.homePlayer1, home], [g.homePlayer2, home], [g.awayPlayer1, away], [g.awayPlayer2, away]].forEach(([p, team]) => {
-      const k = `${team}:${Number(p)}`
+    ;[[h1, home], [h2, home], [a1, away], [a2, away]].forEach(([p, team]) => {
+      const k = `${team}:${p}`
       const set = turnedOut.get(k) || new Set()
       set.add(fixture)
       turnedOut.set(k, set)
@@ -343,7 +345,11 @@ exports.compare = async function (req, res, next) {
     const nameOf = new Map(players.map(p => [p.id, fullName(p)]))
     const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 
-    const games = rows.map(g => ({ league: playerCase.OURS, fixture: Number(g.fixture), date: day(g.date),
+    // The order is set for ladies among ladies, so a night one of them played in an Open
+    // slot says nothing about it.
+    const genderOf = id => (id === a.id || id === b.id ? a.gender : '')
+    const games = rows.filter(g => model.ratedPlayers(g, genderOf).every(p => p >= 0))
+      .map(g => ({ league: playerCase.OURS, fixture: Number(g.fixture), date: day(g.date),
       season: g.season, mixed: /Mixed/.test(g.gameType || ''), hs: Number(g.homeScore), as: Number(g.awayScore),
       home: { name: g.homeTeamName, division: null, players: [Number(g.homePlayer1), Number(g.homePlayer2)] },
       away: { name: g.awayTeamName, division: null, players: [Number(g.awayPlayer1), Number(g.awayPlayer2)] } }))

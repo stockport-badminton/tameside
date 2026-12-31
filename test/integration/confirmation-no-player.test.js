@@ -193,3 +193,25 @@ describe('GET /populated-scorecard-beta/:id — a side that turned up short', ()
     } finally { delete process.env.DEV_MODE; }
   });
 });
+
+describe('GET /populated-scorecard-beta/:id — a lady in an Open slot', () => {
+  const page = async (row) => {
+    process.env.DEV_MODE = 'true';
+    try {
+      mockConfirmationModels(row);
+      return (await request(app).get('/populated-scorecard-beta/2176')).text;
+    } finally { delete process.env.DEV_MODE; }
+  };
+
+  it('shows her in the slot, with the box ticked on her side only', async () => {
+    const html = await page(storedRow({ homeMan3: 900 }));
+    assert.deepStrictEqual(displayedOption(html, 'homeMan3'), { display: 'Claire DeWeever', selectedCount: 1 });
+    assert.strictEqual(displayedOption(html, 'homeMan1').display, 'Jon Paul');
+    assert.match(html, /id="homeOpenLadies"[^>]* checked/);
+    assert.doesNotMatch(html, /id="awayOpenLadies"[^>]* checked/);
+  });
+
+  it('offers no ladies in the men\'s lists otherwise', async () => {
+    assert.doesNotMatch(await page(storedRow()), /<optgroup/);
+  });
+});

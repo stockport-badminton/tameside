@@ -87,28 +87,38 @@ async function references(db, id, archives) {
     captain: await n(db`SELECT count(*)::int n FROM team WHERE captain = ${id}`),
     officer: await n(db`SELECT count(*)::int n FROM club WHERE "clubSec" = ${id} OR "matchSec" = ${id}`),
     login: await n(db`SELECT count(*)::int n FROM player_auth_email WHERE player = ${id}`),
+    account: await n(db`SELECT count(*)::int n FROM player_auth_account WHERE player = ${id}`),
+    ratingWeeks: await n(db`SELECT count(*)::int n FROM strength_week_player WHERE player = ${id}`),
     archive: 0,
   };
   for (const s of archives) out.archive += await n(db`SELECT count(*)::int n FROM player_season WHERE season = ${s} AND id = ${id}`);
   return out;
 }
 
-async function mergeOne(db, keepId, dropId, nameOverride, archives) {
+// `standIn`: the dropped row is a lady's second registration as a man, made before the
+// scorecard could hold a lady in an Open slot. Only then may the genders differ, and the
+// kept row's own registration, name and contact details always win: the male row was only
+// ever a reserve, and is the newer of the two.
+async function mergeOne(db, keepId, dropId, nameOverride, archives, standIn = false) {
   const k = await getPlayer(db, keepId, true);
   const d = await getPlayer(db, dropId, true);
   if (!k || !d) throw new Error(`#${keepId} or #${dropId} does not exist`);
   if (keepId === dropId || keepId === 0 || dropId === 0) throw new Error('bad pair');
-  if (k.gender !== d.gender) throw new Error(`#${keepId} and #${dropId} differ in gender`);
+  if (standIn) {
+    if (k.gender !== 'Female' || d.gender !== 'Male') throw new Error(`#${keepId} <- #${dropId}: a stand-in merge keeps the Female row and drops the Male one`);
+    if (matchName(fullName(k), fullName(d))?.kind !== 'exact') throw new Error(`#${keepId} and #${dropId} have different names`);
+  } else if (k.gender !== d.gender) throw new Error(`#${keepId} and #${dropId} differ in gender`);
 
   const together = (await db`SELECT count(*)::int n FROM fixture
                               WHERE ${keepId} IN (${sql(FIXTURE_SLOTS)}) AND ${dropId} IN (${sql(FIXTURE_SLOTS)})`)[0].n;
   if (together) throw new Error(`#${keepId} and #${dropId} both appear in ${together} fixture(s) — not the same person`);
 
-  const reg = onRealTeam(d) ? d : k;
+  const reg = !standIn && onRealTeam(d) ? d : k;
   const name = nameOverride || fullName(reg);
   const [first, ...rest] = name.split(/\s+/);
   const role = (ROLE_RANK[d.role] || 0) > (ROLE_RANK[k.role] || 0) ? d.role : k.role;
-  const pick = (col) => (d[col] != null ? d[col] : k[col]);
+  const [firstFrom, thenFrom] = standIn ? [k, d] : [d, k];
+  const pick = (col) => (firstFrom[col] != null ? firstFrom[col] : thenFrom[col]);
   const max = (col) => Math.max(Number(k[col]) || 0, Number(d[col]) || 0);
   const earliest = [k.date_of_registration, d.date_of_registration].filter(Boolean).sort((a, b) => a - b)[0] || null;
 
@@ -129,6 +139,10 @@ async function mergeOne(db, keepId, dropId, nameOverride, archives) {
   await db`UPDATE club SET "clubSec" = ${keepId} WHERE "clubSec" = ${dropId}`;
   await db`UPDATE club SET "matchSec" = ${keepId} WHERE "matchSec" = ${dropId}`;
   await db`UPDATE player_auth_email SET player = ${keepId} WHERE player = ${dropId}`;
+  // ON DELETE CASCADE: without this the delete below would quietly unlink their login.
+  await db`UPDATE player_auth_account SET player = ${keepId} WHERE player = ${dropId}`;
+  // Fitted to the dropped record's games alone. tools/strength-history.js refits the weeks.
+  await db`DELETE FROM strength_week_player WHERE player = ${dropId}`;
 
   const seasons = [];
   for (const s of archives) {
@@ -164,7 +178,15 @@ async function propose() {
   const lines = [];
   for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
     const a = players[i], b = players[j];
-    if (a.gender !== b.gender) continue;
+    if (a.gender !== b.gender) {
+      // A lady registered again as a man, at the same club: keep her own record.
+      const [her, him] = a.gender === 'Female' ? [a, b] : [b, a];
+      if (her.gender === 'Female' && him.gender === 'Male' && onRealTeam(her) && onRealTeam(him) && Number(her.club) === Number(him.club)
+          && matchName(fullName(her), fullName(him))?.kind === 'exact') {
+        lines.push(`- [x] ${her.id} <- ${him.id} | ${fullName(her)} (${her.teamName}) <- her Male row (${him.teamName}) | stand-in | name: ${fullName(her)}`);
+      }
+      continue;
+    }
     const m = matchName(fullName(a), fullName(b));
     if (!m || !(m.kind === 'exact' || (m.kind === 'close' && matchName(fullName(b), fullName(a))))) continue;
     const [k, d] = a.id < b.id ? [a, b] : [b, a];
@@ -196,7 +218,7 @@ function readPlan() {
     const m = line.match(/^- \[([xX ])\]\s+(\d+)\s*<-\s*(\d+)\b(.*)$/);
     if (!m || m[1] === ' ') continue;
     const name = (m[4].match(/\|\s*name:\s*(.+?)\s*$/) || [])[1];
-    out.push({ keep: Number(m[2]), drop: Number(m[3]), name });
+    out.push({ keep: Number(m[2]), drop: Number(m[3]), name, standIn: /\|\s*stand-in\s*\|/.test(m[4]) });
   }
   return out;
 }
@@ -230,7 +252,7 @@ async function main() {
     try {
       await sql.begin(async tx => {
         for (const p of plan) {
-          const r = await mergeOne(tx, p.keep, p.drop, p.name, archives);
+          const r = await mergeOne(tx, p.keep, p.drop, p.name, archives, p.standIn);
           console.log(`  ✓ #${p.keep} <- #${p.drop} "${r.name}" | registration: ${r.registration}${r.seasons.length ? ' | archives: ' + r.seasons.join(', ') : ''}`);
         }
         throw ROLLBACK;
@@ -245,14 +267,14 @@ async function main() {
   let done = 0;
   for (const p of plan) {
     try {
-      const r = await sql.begin(tx => mergeOne(tx, p.keep, p.drop, p.name, archives));
+      const r = await sql.begin(tx => mergeOne(tx, p.keep, p.drop, p.name, archives, p.standIn));
       done++;
       console.log(`  ✓ #${p.keep} <- #${p.drop} "${r.name}" | registration: ${r.registration}${r.seasons.length ? ' | archives: ' + r.seasons.join(', ') : ''}`);
     } catch (err) {
       console.log(`  ✗ #${p.keep} <- #${p.drop}: ${err.message} — rolled back, left as it was`);
     }
   }
-  console.log(`\n${done} of ${plan.length} merged. Now recalculate Elo for each affected season.`);
+  console.log(`\n${done} of ${plan.length} merged. Now recalculate Elo (GET /players/eloBackfillAll, superadmin) and refit the weekly ratings (tools/strength-history.js).`);
 }
 
 main()

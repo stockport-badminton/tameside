@@ -16,6 +16,10 @@
                      .replace(/([A-Za-z])(\d)/g, '$1_$2').toLowerCase();
     return data[snake];
   }
+  // The four men's slots of a side: a lady in one is shown in a "Ladies" group.
+  function openSlotValues(side) {
+    return ['Man1', 'Man2', 'Man3', 'Man4'].map(function (slot) { return storedPlayerValue(side + slot); });
+  }
   // ' selected' for whichever of the two No Player options matches this field's side.
   function noPlayerSelected(field, side) {
     if (String(storedPlayerValue(field)) !== '0') return '';
@@ -210,6 +214,7 @@
                          <% }) %>
                          <option value="0"<%= noPlayerSelected('homeMan1', 'home') %>>No Player Home Team</option>
                          <option value="0"<%= noPlayerSelected('homeMan1', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.homeLadiesRows, menValues: openSlotValues('home'), selectedValue: storedPlayerValue('homeMan1') }) %>
                        </select>
                      </div>
                      <div class="sc-field mb-3 step-2">
@@ -229,6 +234,7 @@
                          <% }) %>
                           <option value="0"<%= noPlayerSelected('homeMan2', 'home') %>>No Player Home Team</option>
                           <option value="0"<%= noPlayerSelected('homeMan2', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.homeLadiesRows, menValues: openSlotValues('home'), selectedValue: storedPlayerValue('homeMan2') }) %>
                        </select>
                      </div>
                      <div class="sc-field mb-3 step-2">
@@ -248,6 +254,7 @@
                          <% }) %>
                          <option value="0"<%= noPlayerSelected('homeMan3', 'home') %>>No Player Home Team</option>
                          <option value="0"<%= noPlayerSelected('homeMan3', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.homeLadiesRows, menValues: openSlotValues('home'), selectedValue: storedPlayerValue('homeMan3') }) %>
                        </select>
                      </div>
                    </div>
@@ -269,8 +276,10 @@
                           <% }) %>
                           <option value="0"<%= noPlayerSelected('homeMan4', 'home') %>>No Player Home Team</option>
                           <option value="0"<%= noPlayerSelected('homeMan4', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.homeLadiesRows, menValues: openSlotValues('home'), selectedValue: storedPlayerValue('homeMan4') }) %>
                         </select>
                       </div>
+                     <%- include('partials/scorecard-open-ladies', { side: 'home', menValues: openSlotValues('home'), ladies: result.homeLadiesRows }) %>
                      <div class="sc-field mb-3 step-2">
                        <label for="homeLady1">Lady 1</label>
                        <select class="form-select" id="homeLady1" name="homeLady1" placeholder="Home Lady 1">
@@ -333,6 +342,7 @@
                          <% }) %>
                          <option value="0"<%= noPlayerSelected('awayMan1', 'home') %>>No Player Home Team</option>
                          <option value="0"<%= noPlayerSelected('awayMan1', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.awayLadiesRows, menValues: openSlotValues('away'), selectedValue: storedPlayerValue('awayMan1') }) %>
                        </select>
                      </div>
                      <div class="sc-field mb-3 step-3">
@@ -352,6 +362,7 @@
                          <% }) %>
                          <option value="0"<%= noPlayerSelected('awayMan2', 'home') %>>No Player Home Team</option>
                          <option value="0"<%= noPlayerSelected('awayMan2', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.awayLadiesRows, menValues: openSlotValues('away'), selectedValue: storedPlayerValue('awayMan2') }) %>
                        </select>
                      </div>
                      <div class="sc-field mb-3 step-3">
@@ -371,6 +382,7 @@
                          <% }) %>
                          <option value="0"<%= noPlayerSelected('awayMan3', 'home') %>>No Player Home Team</option>
                          <option value="0"<%= noPlayerSelected('awayMan3', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.awayLadiesRows, menValues: openSlotValues('away'), selectedValue: storedPlayerValue('awayMan3') }) %>
                        </select>
 
                      </div>
@@ -393,9 +405,11 @@
                           <% }) %>
                           <option value="0"<%= noPlayerSelected('awayMan4', 'home') %>>No Player Home Team</option>
                           <option value="0"<%= noPlayerSelected('awayMan4', 'away') %>>No Player Away Team</option>
+                         <%- include('partials/scorecard-open-ladies-group', { ladies: result.awayLadiesRows, menValues: openSlotValues('away'), selectedValue: storedPlayerValue('awayMan4') }) %>
                         </select>
  
                       </div>
+                     <%- include('partials/scorecard-open-ladies', { side: 'away', menValues: openSlotValues('away'), ladies: result.awayLadiesRows }) %>
                      <div class="sc-field mb-3 step-3">
                        <label for="awayLady1">Lady 1</label>
                        <select class="form-select" id="awayLady1" name="awayLady1" placeholder="Away Lady 1">
@@ -998,6 +1012,7 @@
     <%- include('footer.ejs', { useJQuery: true }) %>
     <%# Options built with DOM calls, not EJS in the browser: that needs CSP 'unsafe-eval'. %>
     <script src="<%= assetUrl('/static/js/form-options.js') %>"></script>
+    <script src="<%= assetUrl('/static/js/open-ladies.js') %>"></script>
     <% if (typeof photo !== 'undefined' && photo) { %>
     <script src="<%= assetUrl('/static/js/scorecard-upload.js') %>"></script>
     <script src="<%= assetUrl('/static/js/scorecard-photo-replace.js') %>"></script>
@@ -1007,6 +1022,7 @@
 
     $(document).ready(function() {
       <% if (hasResult || hasErrors){ %>
+        OpenLadies.init();
         console.log(<%- JSON.stringify(data) %>);
       $(".sc-field.step-2 input, .sc-field.step-3 input").change(function() {
         console.log($(this).val() + '-' + $(this).attr("id"));

@@ -104,8 +104,9 @@ function prepare({ rows, regs, teamDivs }) {
     const at = LEVEL_SLOTS[r.gameType]
     if (at) {
       const [g, i, j] = at
-      f.lineup.home[g][i] = Number(r.homePlayer1); f.lineup.home[g][j] = Number(r.homePlayer2)
-      f.lineup.away[g][i] = Number(r.awayPlayer1); f.lineup.away[g][j] = Number(r.awayPlayer2)
+      const [h1, h2, a1, a2] = model.ratedPlayers(r, input.genderOf)
+      f.lineup.home[g][i] = h1; f.lineup.home[g][j] = h2
+      f.lineup.away[g][i] = a1; f.lineup.away[g][j] = a2
     }
   }
   // The fixture's own score when it has one, else counted from its games.

@@ -127,6 +127,7 @@
                          <option value="" disabled selected>Select a player</option>
                        </select>
                      </div>
+                     <%- include('partials/scorecard-open-ladies', { side: 'home' }) %>
                     <div class="sc-field mb-3 step-2">
                       <label for="homeLady1">Lady 1</label>
                       <select class="form-select" id="homeLady1" name="homeLady1" placeholder="Home Lady 1">
@@ -173,6 +174,7 @@
                        <option value="" disabled selected>Select a player</option>
                      </select>
                    </div>
+                     <%- include('partials/scorecard-open-ladies', { side: 'away' }) %>
                     <div class="sc-field mb-3 step-3">
                       <label for="awayLady1">Lady 1</label>
                       <select class="form-select" id="awayLady1" name="awayLady1" placeholder="Away Lady 1">
@@ -550,11 +552,13 @@
     <%- include('footer.ejs', { useJQuery: true }) %>
     <%# Options built with DOM calls, not EJS in the browser: that needs CSP 'unsafe-eval'. %>
     <script src="<%= assetUrl('/static/js/form-options.js') %>"></script>
+    <script src="<%= assetUrl('/static/js/open-ladies.js') %>"></script>
 
     <script type="text/javascript">
 
     $(document).ready(function() {
       <% if (hasResult || hasErrors){ %>
+        OpenLadies.init();
         $(".sc-field.step-2 input, .sc-field.step-3 input").change(function() {
         // console.log($(this).val() + '-' + $(this).attr("id"));
 

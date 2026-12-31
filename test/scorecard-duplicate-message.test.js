@@ -71,6 +71,12 @@ describe('the validator names both slots, with no database access', () => {
     assert.ok(errs.some((m) => /^Home Lady 2: .* is already down as Home Lady 1$/.test(m)), errs.join(' | '));
   });
 
+  it('refuses a lady in an Open slot and a Ladies slot on the same card', async () => {
+    const errs = msgs(await validate(validBody({ homeMan4: '201' }))); // same as homeLady1
+    assert.ok(errs.includes(`Home Man 4: ${PLACEHOLDER} is already down as Home Lady 1`), errs.join(' | '));
+    assert.ok(errs.includes(`Home Lady 1: ${PLACEHOLDER} is already down as Home Man 4`), errs.join(' | '));
+  });
+
   it('uses the mixed-event labels for the mixed man fields', async () => {
     const errs = msgs(await validate(validBody({ SecondMixedawayMan2: '301' })));
     assert.ok(errs.some((m) => /^Second Mixed Away Man: .* is already down as First Mixed Away Man$/.test(m)),
