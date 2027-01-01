@@ -58,13 +58,6 @@ The 23 Nov review covered Stockport's ratings, predictions, event-page and route
 commits from 2 to 22 Nov (league-site `b3ff421`). The 2 Nov review covered about
 110 commits from 3 Oct plus their open HARD and REARCH briefs.
 
-**Built 31 Dec 2026: a lady in an Open slot** (ours; the need is recorded in league-site
-`c37cb4d`, REARCH-03's format descriptors, which would replace it when the sites merge). See
-CLAUDE.md, Scorecard Validation. **After the deploy**: merge the three second registrations
-(`node tools/merge-players.js --propose`, untick Paul Taylor, `--rehearse`, `--apply`), then
-`/players/eloBackfillAll` and `tools/strength-history.js`. Code first: the old stats queries
-would label her Open games "Mixed". Delete this line once it is done.
-
 **Landed 22 Dec 2026: social cards built from layers** ([BL-03](done/BL-03-social-card-layers.md),
 Stockport's HARD-37). Background, de-identified player, dark panel and numeral are separate
 and placed per card; both layers rebuilt from the original photos with `tools/artwork/`. The
